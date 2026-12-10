@@ -18,15 +18,16 @@ Hệ thống phát hiện lạm dụng trial đa tài khoản bằng browser fin
   - [x] NGINX gateway tại `localhost:8080`  
   - [x] Chỉ gateway mở port public; 3001–3003 là nội bộ
 - [ ] M2 — S1 Account & Trial  
-  - [x] Prisma schema cho accounts, campaigns, claims, outbox  
-  - [x] PrismaModule + PrismaService  
-  - [x] Đã tạo bảng trong PostgreSQL và kiểm tra kết nối
-- [ ] M3 — S2 Graph & Risk tối giản
-- [ ] M4 — Auto policy + OTP
-- [ ] M5 — RabbitMQ + S3 Case
-- [ ] M6 — S2 nâng cao D/N/I/V
-- [ ] M7 — Reliability + fault tests
-- [ ] M8 — UI, OpenAPI, Postman, CI, báo cáo
+  - [x] Prisma schema, đăng ký/đăng nhập JWT, `/users/me`, campaign  
+  - [x] Tạo claim (idempotency, outbox), gọi S2, auto policy ALLOW/VERIFY/REJECT
+- [ ] B1 — Dọn schema S1, email chuẩn hóa, chặn tempmail, xác minh email (Mailpit), giới hạn tốc độ NGINX
+- [ ] B2 — Dấu vân tay/IP khi claim, outbox kết quả, `GET /claims/{id}`, xác minh số điện thoại
+- [ ] B3 — Outbox publisher, RabbitMQ, S3 tạo hồ sơ (inbox, DLQ)
+- [ ] B4 — S2 thật: Neo4j + luật quyết định, nhận event trial
+- [ ] B5 — Circuit breaker, retry worker, FAULT-01/02/03
+- [ ] B6 — S3 enrichment, hồ sơ liên quan, mức ưu tiên, dashboard
+- [ ] B7 — React
+- [ ] B8 — Swagger, Postman, script đánh giá, CI
 
 ## Kiến trúc mục tiêu
 
@@ -82,8 +83,8 @@ docker compose up --build
 
 ## Tài liệu thiết kế
 
-- `Thiet_ke_he_thong_phat_hien_gian_lan_da_tai_khoan_v4_auto100.md` — bản chốt v4.1 (đã sửa theo rà soát)
-- `S3_Case_Investigation_Service.md` — đặc tả S3
+- `THIET_KE_CHOT.md` — **bản chốt v5 rút gọn (nguồn chân lý khi code)**
+- `docs/archive/` — thiết kế v2, v4 và đặc tả S3 cũ (chỉ để tham khảo)
 - `M0_CHECKLIST.md` — checklist môi trường
 - `explanations/s1-database-design.html` — tài liệu HTML thiết kế database S1
 

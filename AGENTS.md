@@ -46,18 +46,20 @@ Mỗi bước nên có:
 ## 5. Bối cảnh dự án
 
 - Môn **Phát triển phần mềm hướng dịch vụ (SOA)**.
-- Nhóm 2 người, 8 tuần, MVP đồ án.
+- Nhóm 2 người, MVP đồ án. **Hạn nộp 22/12/2026.**
+- Người dùng code bằng AI; thời gian chủ yếu dành cho **đọc hiểu**. Sau mỗi bước: hỏi 2–3 câu
+  (1 câu khái niệm SOA, 1 câu "chỉ chỗ này trong code") rồi mới commit.
+- Ưu tiên **đơn giản nhưng chặt chẽ, đủ công nghệ**. Mỗi công nghệ phải đặt ở chỗ có lý do thật,
+  để trả lời được câu "sao phải dùng cái này".
 - 3 service:
-  - **S1 — Account & Trial**: tài khoản, claim, auto policy, outbox.
-  - **S2 — Graph & Risk**: fingerprint, IP, graph, risk score.
-  - **S3 — Fraud Case & Investigation**: case, cluster, severity, audit.
-- Công nghệ: NestJS + TypeScript, PostgreSQL, Neo4j, RabbitMQ, NGINX, React.
-- **Auto 100%**, không manual review trong critical path.
-- S2 dùng **4 nhóm bằng chứng D/N/I/V** + rarity + time decay + fingerprint confidence.
-- S3 là **Case & Investigation**, API read-only, auto-triage.
-- Thiết kế chốt:
-  - `Thiet_ke_he_thong_phat_hien_gian_lan_da_tai_khoan_v4_auto100.md`
-  - `S3_Case_Investigation_Service.md`
+  - **S1 — Account & Trial**: tài khoản, xác minh email/điện thoại, claim, auto policy, outbox, circuit breaker.
+  - **S2 — Graph & Risk**: thiết bị, IP, đồ thị Neo4j, luật quyết định D/N/V.
+  - **S3 — Fraud Case**: hồ sơ, hồ sơ liên quan, mức ưu tiên, dashboard.
+- Công nghệ: NestJS + TypeScript, PostgreSQL, Neo4j, RabbitMQ, NGINX, React, Mailpit.
+- **Auto 100%**, không admin duyệt trial.
+- **4 lớp rào**: email thật đã xác minh → một thiết bị một trial → số điện thoại cho ca nghi ngờ → không lộ lý do.
+- **Thiết kế chốt: `THIET_KE_CHOT.md`** (v5 rút gọn). Bản v2/v4 và đặc tả S3 cũ nằm trong `docs/archive/`,
+  chỉ để tham khảo.
 
 ## 6. Trạng thái hiện tại
 
@@ -90,11 +92,13 @@ Mỗi bước nên có:
   - S1 gọi S2 `POST /internal/risk/assessments`; S2 có stub trả ALLOW/LOW, bảo vệ bằng `X-Internal-Token`.
   - S1 lưu `assessmentId`, `riskScore`, `riskLevel`, `decision` vào claim; S2 lỗi thì giữ PENDING và ghi `lastError`.
   - Unit test AuthService, guard, UsersService, TrialsService, RiskClient và S2 pass; đã test qua gateway.
-- **Bước tiếp theo — M2.2 phần còn lại**:
-  - 3c: áp auto policy ALLOW → ACTIVE, VERIFY → VERIFY_REQUIRED, REJECT → REJECTED.
-  - Thêm outbox `trial.activated.v1` / `trial.rejected.v1` và OTP cho VERIFY.
-  - Test claim flow qua HTTP.
-  - Làm từng bước nhỏ, test sau mỗi bước.
+- **Đã xong thêm (10/12)**: auto policy 3c (commit `3f6e16a`), xóa code mẫu Hello World,
+  bỏ `try/catch` nuốt lỗi trong `keepPending`, viết `THIET_KE_CHOT.md`.
+- **Bước tiếp theo — B1** (xem `THIET_KE_CHOT.md` mục 10):
+  - Dọn schema S1 theo mục 3.1 (bỏ `request_hash` và các cột thừa; người dùng đã đồng ý
+    `prisma db push --accept-data-loss`).
+  - Email chuẩn hóa + chặn tempmail; Mailpit + xác minh email; NGINX giới hạn tốc độ `/api/auth/`.
+  - Làm từng phần nhỏ, test sau mỗi phần.
 
 ## 7. Quy ước kỹ thuật
 
