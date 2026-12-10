@@ -10,6 +10,7 @@ import { Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { CreateClaimDto } from './dto/create-claim.dto.js';
 import { RiskClient } from './risk-client.service.js';
+import type { RiskAssessmentResponse } from './risk-client.service.js';
 
 const CLAIM_SELECT = {
   claimId: true,
@@ -90,7 +91,7 @@ export class TrialsService {
 
     const campaign = await this.prisma.trialCampaign.findUnique({
       where: { campaignId: dto.campaignId },
-      select: { active: true },
+      select: { active: true, durationDays: true },
     });
 
     if (!campaign || !campaign.active) {
@@ -155,59 +156,127 @@ export class TrialsService {
       }
     }
 
-    return this.assessClaim(claim, userId);
+    return this.assessClaim(claim, userId, campaign.durationDays);
   }
 
   private async assessClaim(
     claim: ClaimView,
     userId: string,
+    durationDays: number,
   ): Promise<ClaimView> {
-    // Claim đã có assessment (retry sau khi S2 thành công) → không gọi lại.
-    if (claim.assessmentId) {
+    // Claim đã rời trạng thái chờ (ví dụ ACTIVE) → không đánh giá lại.
+    if (claim.status !== 'PENDING_RISK_CHECK') {
       return claim;
     }
 
+    let assessment: RiskAssessmentResponse;
+
     try {
-      const assessment = await this.riskClient.assess({
+      assessment = await this.riskClient.assess({
         claimId: claim.claimId,
         userId,
         campaignId: claim.campaignId,
         evaluationVersion: claim.evaluationVersion,
       });
-
-      // Bước 3b chỉ lưu kết quả; chưa đổi status.
-      // Việc áp ALLOW/VERIFY/REJECT nằm ở bước 3c.
-      return await this.prisma.trialClaim.update({
-        where: { claimId: claim.claimId },
-        data: {
-          assessmentId: assessment.assessmentId,
-          riskScore: assessment.score,
-          riskLevel: assessment.level,
-          decision: assessment.decision,
-          reasonsJson: assessment.reasons,
-        },
-        select: CLAIM_SELECT,
-      });
     } catch (error) {
       // S2 lỗi/timeout: giữ claim PENDING_RISK_CHECK để retry sau.
-      this.logger.warn(
-        `Không lấy được assessment cho claim ${claim.claimId}: ${
-          error instanceof Error ? error.message : 'unknown error'
-        }`,
+      return this.keepPending(
+        claim,
+        error instanceof Error ? error.message : 'S2 không phản hồi',
       );
+    }
 
-      await this.prisma.trialClaim
-        .update({
-          where: { claimId: claim.claimId },
-          data: {
-            lastError:
-              error instanceof Error ? error.message : 'S2 không phản hồi',
-            retryCount: { increment: 1 },
-            nextRetryAt: new Date(Date.now() + 30_000),
-          },
-        })
-        .catch(() => undefined);
+    const changes = this.applyPolicy(assessment.decision, durationDays);
 
+    // Không hiểu câu trả lời của S2 → không cấp trial.
+    if (!changes) {
+      return this.keepPending(
+        claim,
+        `S2 trả decision không hợp lệ: ${assessment.decision}`,
+      );
+    }
+
+    // Chỉ đổi khi claim vẫn đang chờ, để request đến muộn không ghi đè.
+    await this.prisma.trialClaim.updateMany({
+      where: {
+        claimId: claim.claimId,
+        status: 'PENDING_RISK_CHECK',
+        evaluationVersion: claim.evaluationVersion,
+      },
+      data: {
+        assessmentId: assessment.assessmentId,
+        riskScore: assessment.score,
+        riskLevel: assessment.level,
+        decision: assessment.decision,
+        reasonsJson: assessment.reasons,
+        lastError: null,
+        nextRetryAt: null,
+        version: { increment: 1 },
+        ...changes,
+      },
+    });
+
+    // Đọc lại để luôn trả trạng thái thật, kể cả khi request khác đổi trước.
+    return this.prisma.trialClaim.findUniqueOrThrow({
+      where: { claimId: claim.claimId },
+      select: CLAIM_SELECT,
+    });
+  }
+
+  // Auto policy: đổi lời khuyên của S2 thành trạng thái thật của claim.
+  private applyPolicy(
+    decision: string,
+    durationDays: number,
+  ): Prisma.TrialClaimUpdateManyMutationInput | null {
+    switch (decision) {
+      case 'ALLOW': {
+        const activatedAt = new Date();
+        const expiresAt = new Date(
+          activatedAt.getTime() + durationDays * 24 * 60 * 60 * 1000,
+        );
+        return { status: 'ACTIVE', activatedAt, expiresAt };
+      }
+      case 'VERIFY':
+        // Việc sinh và gửi OTP làm ở bước sau.
+        return { status: 'VERIFY_REQUIRED', verificationState: 'PENDING' };
+      case 'REJECT':
+        return { status: 'REJECTED' };
+      default:
+        return null;
+    }
+  }
+
+  private async keepPending(
+    claim: ClaimView,
+    reason: string,
+  ): Promise<ClaimView> {
+    this.logger.warn(
+      `Chưa xử lý được claim ${claim.claimId}: ${reason}`,
+    );
+
+    try {
+      // Chỉ ghi lỗi khi claim vẫn đang chờ, để không ghi nhầm vào claim
+      // mà request khác đã xử lý xong.
+      await this.prisma.trialClaim.updateMany({
+        where: {
+          claimId: claim.claimId,
+          status: 'PENDING_RISK_CHECK',
+          evaluationVersion: claim.evaluationVersion,
+        },
+        data: {
+          lastError: reason,
+          retryCount: { increment: 1 },
+          nextRetryAt: new Date(Date.now() + 30_000),
+        },
+      });
+
+      // Đọc lại để trả trạng thái mới nhất.
+      return await this.prisma.trialClaim.findUniqueOrThrow({
+        where: { claimId: claim.claimId },
+        select: CLAIM_SELECT,
+      });
+    } catch {
+      // Không ghi chú được lỗi thì vẫn trả claim đã lưu từ trước.
       return claim;
     }
   }
