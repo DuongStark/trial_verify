@@ -254,31 +254,26 @@ export class TrialsService {
       `Chưa xử lý được claim ${claim.claimId}: ${reason}`,
     );
 
-    try {
-      // Chỉ ghi lỗi khi claim vẫn đang chờ, để không ghi nhầm vào claim
-      // mà request khác đã xử lý xong.
-      await this.prisma.trialClaim.updateMany({
-        where: {
-          claimId: claim.claimId,
-          status: 'PENDING_RISK_CHECK',
-          evaluationVersion: claim.evaluationVersion,
-        },
-        data: {
-          lastError: reason,
-          retryCount: { increment: 1 },
-          nextRetryAt: new Date(Date.now() + 30_000),
-        },
-      });
+    // Chỉ ghi lỗi khi claim vẫn đang chờ, để không ghi nhầm vào claim
+    // mà request khác đã xử lý xong.
+    await this.prisma.trialClaim.updateMany({
+      where: {
+        claimId: claim.claimId,
+        status: 'PENDING_RISK_CHECK',
+        evaluationVersion: claim.evaluationVersion,
+      },
+      data: {
+        lastError: reason,
+        retryCount: { increment: 1 },
+        nextRetryAt: new Date(Date.now() + 30_000),
+      },
+    });
 
-      // Đọc lại để trả trạng thái mới nhất.
-      return await this.prisma.trialClaim.findUniqueOrThrow({
-        where: { claimId: claim.claimId },
-        select: CLAIM_SELECT,
-      });
-    } catch {
-      // Không ghi chú được lỗi thì vẫn trả claim đã lưu từ trước.
-      return claim;
-    }
+    // Đọc lại để trả trạng thái mới nhất.
+    return this.prisma.trialClaim.findUniqueOrThrow({
+      where: { claimId: claim.claimId },
+      select: CLAIM_SELECT,
+    });
   }
 
   private async resolveClaimConflict(

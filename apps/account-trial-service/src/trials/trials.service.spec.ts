@@ -291,7 +291,7 @@ describe('TrialsService', () => {
       });
     });
 
-    it('không ghi được lỗi vào database: vẫn trả claim PENDING', async () => {
+    it('không ghi được lỗi vào database: báo lỗi ra ngoài', async () => {
       const prisma = createPrismaMock();
       const risk = createRiskMock();
       prisma.trialCampaign.findUnique.mockResolvedValue({
@@ -308,7 +308,7 @@ describe('TrialsService', () => {
           { campaignId: CAMPAIGN_ID },
           'key-1',
         ),
-      ).resolves.toEqual(CLAIM);
+      ).rejects.toThrow('DB lỗi');
     });
 
     it('request khác đã đổi claim trước: trả trạng thái mới nhất', async () => {
