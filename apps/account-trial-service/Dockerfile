@@ -31,6 +31,8 @@ COPY --from=build /app/node_modules/@prisma/client ./node_modules/@prisma/client
 COPY --from=build /app/dist ./dist
 # Schema + seed để container tự tạo bảng khi khởi động.
 COPY --from=build /app/prisma ./prisma
+# Danh sách domain tempmail (đọc lúc chạy).
+COPY --from=build /app/data ./data
 
 USER node
 EXPOSE 3001

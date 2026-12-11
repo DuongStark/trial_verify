@@ -102,7 +102,8 @@ Mỗi bước nên có:
     nên schema mới làm mất dữ liệu thì container dừng thay vì xóa). `prisma` đã chuyển sang dependencies.
   - [x] Compose chạy được khi chưa có `.env`: bỏ `env_file`, mỗi service chỉ nhận biến nó dùng,
     dạng `${BIEN:-mac_dinh}`. Thêm biến mới cho service nào thì khai báo ở đúng service đó.
-  - [ ] Gộp biến thể email + chặn tempmail.
+  - [x] Gộp biến thể email + chặn tempmail (`src/auth/email-rules.ts`, danh sách CC0 10.520 domain
+    trong `data/`). DB cũ cần chạy `prisma/backfill-email-canonical.sql` một lần (đã chạy trên máy này).
   - [ ] Mailpit + xác minh email.
   - [ ] NGINX giới hạn tốc độ `/api/auth/register`.
   - Còn tạm: S1 vẫn ghi outbox `trial.claim_audit.v1`; B2 thay bằng `trial.activated.v1`/`trial.rejected.v1`.

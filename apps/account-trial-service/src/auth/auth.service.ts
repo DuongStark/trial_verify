@@ -3,6 +3,7 @@ import {
   Injectable,
   Logger,
   UnauthorizedException,
+  UnprocessableEntityException,
 } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { Prisma } from '@prisma/client';
@@ -10,6 +11,7 @@ import { compare, hash } from 'bcryptjs';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { BCRYPT_ROUNDS, JWT_EXPIRES_IN_SECONDS } from './auth.constants.js';
 import { LoginDto } from './dto/login.dto.js';
+import { canonicalEmail, isDisposableEmail } from './email-rules.js';
 import { RegisterDto } from './dto/register.dto.js';
 
 export interface RegisterResult {
@@ -35,9 +37,18 @@ export class AuthService {
   ) {}
 
   async register(dto: RegisterDto): Promise<RegisterResult> {
-    // Chuẩn hóa để "A@B.com" và "a@b.com" là cùng một tài khoản.
+    if (isDisposableEmail(dto.email)) {
+      throw new UnprocessableEntityException({
+        code: 'DISPOSABLE_EMAIL_NOT_ALLOWED',
+        message: 'Không chấp nhận email dùng một lần',
+      });
+    }
+
+    // emailNormalized: email người dùng gõ (chữ thường), dùng để hiển thị và gửi thư.
+    // emailCanonical: dạng chuẩn để kiểm tra trùng, gộp mọi biến thể của cùng hộp thư.
     const emailNormalized = dto.email.trim().toLowerCase();
-    const emailDomainKey = emailNormalized.split('@')[1] ?? '';
+    const emailCanonical = canonicalEmail(dto.email);
+    const emailDomainKey = emailCanonical.split('@')[1] ?? '';
 
     const passwordHash = await hash(dto.password, BCRYPT_ROUNDS);
 
@@ -45,6 +56,7 @@ export class AuthService {
       const account = await this.prisma.account.create({
         data: {
           emailNormalized,
+          emailCanonical,
           emailDomainKey,
           passwordHash,
         },
@@ -65,7 +77,7 @@ export class AuthService {
         createdAt: account.createdAt,
       };
     } catch (error) {
-      // unique constraint (email_normalized) là chốt chặn cuối:
+      // unique constraint (email_canonical) là chốt chặn cuối:
       // hai request đăng ký cùng email có thể chạy song song.
       if (
         error instanceof Prisma.PrismaClientKnownRequestError &&
@@ -82,10 +94,9 @@ export class AuthService {
   }
 
   async login(dto: LoginDto): Promise<LoginResult> {
-    const emailNormalized = dto.email.trim().toLowerCase();
-
+    // Tìm theo dạng chuẩn: gõ biến thể nào của cùng hộp thư cũng đăng nhập được.
     const account = await this.prisma.account.findUnique({
-      where: { emailNormalized },
+      where: { emailCanonical: canonicalEmail(dto.email) },
       select: {
         userId: true,
         passwordHash: true,

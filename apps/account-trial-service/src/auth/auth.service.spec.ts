@@ -1,4 +1,8 @@
-import { ConflictException, UnauthorizedException } from '@nestjs/common';
+import {
+  ConflictException,
+  UnauthorizedException,
+  UnprocessableEntityException,
+} from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { compare, hash } from 'bcryptjs';
 import { PrismaService } from '../prisma/prisma.service.js';
@@ -7,6 +11,7 @@ import { AuthService } from './auth.service.js';
 interface CreateArgs {
   data: {
     emailNormalized: string;
+    emailCanonical: string;
     emailDomainKey: string;
     passwordHash: string;
   };
@@ -59,11 +64,53 @@ describe('AuthService', () => {
     });
 
     expect(captured?.data.emailNormalized).toBe('alice@example.com');
+    expect(captured?.data.emailCanonical).toBe('alice@example.com');
     expect(captured?.data.emailDomainKey).toBe('example.com');
     expect(captured?.data.passwordHash).not.toBe('mat-khau-123');
     expect(await compare('mat-khau-123', captured!.data.passwordHash)).toBe(
       true,
     );
+  });
+
+  it('biến thể Gmail được lưu cùng một dạng chuẩn, vẫn giữ email người dùng gõ', async () => {
+    const prisma = createPrismaMock();
+    let captured: CreateArgs | undefined;
+    prisma.account.create.mockImplementation((args: CreateArgs) => {
+      captured = args;
+      return Promise.resolve({
+        userId: 'user-1',
+        emailNormalized: args.data.emailNormalized,
+        role: 'USER',
+        createdAt: new Date('2026-01-01T00:00:00Z'),
+      });
+    });
+
+    await new AuthService(
+      prisma as unknown as PrismaService,
+      createJwtMock() as never,
+    ).register({ email: 'Nguyen.Van.A+1@gmail.com', password: 'mat-khau-123' });
+
+    expect(captured?.data.emailNormalized).toBe('nguyen.van.a+1@gmail.com');
+    expect(captured?.data.emailCanonical).toBe('nguyenvana@gmail.com');
+    expect(captured?.data.emailDomainKey).toBe('gmail.com');
+  });
+
+  it('trả 422 DISPOSABLE_EMAIL_NOT_ALLOWED với tempmail và không ghi DB', async () => {
+    const prisma = createPrismaMock();
+    const service = new AuthService(
+      prisma as unknown as PrismaService,
+      createJwtMock() as never,
+    );
+
+    await expect(
+      service.register({ email: 'an@mailinator.com', password: 'mat-khau-123' }),
+    ).rejects.toMatchObject({
+      response: { code: 'DISPOSABLE_EMAIL_NOT_ALLOWED' },
+    });
+    await expect(
+      service.register({ email: 'an@mailinator.com', password: 'mat-khau-123' }),
+    ).rejects.toBeInstanceOf(UnprocessableEntityException);
+    expect(prisma.account.create).not.toHaveBeenCalled();
   });
 
   it('trả 409 EMAIL_ALREADY_EXISTS khi unique constraint bị vi phạm', async () => {
@@ -101,12 +148,12 @@ describe('AuthService', () => {
       jwt as never,
     );
     const result = await service.login({
-      email: 'Alice@Example.com',
+      email: 'Alice+abc@Example.com',
       password: 'mat-khau-123',
     });
 
     expect(prisma.account.findUnique).toHaveBeenCalledWith({
-      where: { emailNormalized: 'alice@example.com' },
+      where: { emailCanonical: 'alice@example.com' },
       select: { userId: true, passwordHash: true, role: true },
     });
     expect(jwt.signAsync).toHaveBeenCalledWith({

@@ -141,7 +141,9 @@ S2 tự nhớ ngay các claim nó chấm **ALLOW**. Nhưng claim **VERIFY → x�
 
 ### 3.1. Dữ liệu (PostgreSQL)
 
-**`accounts`**: `user_id`, `email` (chữ thường, để gửi thư), `email_canonical` (unique), `email_domain`, `email_verified`, `password_hash` (bcrypt 12), `role` (USER/ADMIN), `created_at`.
+**`accounts`**: `user_id`, `email_normalized` (email người dùng gõ, chữ thường, để hiển thị và gửi thư), `email_canonical` (unique, dạng chuẩn để kiểm tra trùng), `email_domain_key`, `email_verified`, `password_hash` (bcrypt 12), `role` (USER/ADMIN), `created_at`.
+
+Danh sách tempmail: `apps/account-trial-service/data/disposable-email-domains.txt` (10.520 domain, nguồn và commit ghi ở đầu file). Đăng nhập tìm theo dạng chuẩn, nên gõ biến thể nào của cùng hộp thư cũng vào được.
 
 **`verification_codes`** — dùng chung cho email và điện thoại: `id`, `user_id`, `purpose` (EMAIL / PHONE), `claim_id` (chỉ với PHONE), `target` (email hoặc số điện thoại), `code_hash` (SHA-256, không lưu mã gốc), `expires_at`, `attempts`, `created_at`, `used_at`.
 

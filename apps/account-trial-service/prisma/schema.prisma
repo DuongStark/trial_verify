@@ -26,7 +26,8 @@ enum OutboxStatus {
 
 model Account {
   userId           String       @id @default(uuid()) @map("user_id") @db.Uuid
-  emailNormalized  String       @unique @map("email_normalized")
+  emailNormalized  String       @map("email_normalized")
+  emailCanonical   String       @unique @map("email_canonical")
   emailDomainKey   String       @map("email_domain_key")
   emailVerified    Boolean      @default(false) @map("email_verified")
   passwordHash     String       @map("password_hash")
