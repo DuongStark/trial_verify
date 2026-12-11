@@ -98,7 +98,9 @@ Mỗi bước nên có:
 - **Bước tiếp theo — B1** (xem `THIET_KE_CHOT.md` mục 10):
   - [x] Dọn schema S1: bỏ `request_hash`, `evaluation_version`, `risk_score` và các cột/enum thừa;
     idempotency so `campaignId` trực tiếp; hợp đồng S1→S2 chỉ còn `claimId`, `userId`, `campaignId` (11/12).
-  - [ ] S1 tự tạo bảng + seed khi container khởi động (đề bài bắt buộc chạy bằng một lệnh).
+  - [x] S1 tự tạo bảng + seed khi container khởi động (`prisma db push` không `--accept-data-loss`,
+    nên schema mới làm mất dữ liệu thì container dừng thay vì xóa). `prisma` đã chuyển sang dependencies.
+  - [ ] Compose chạy được khi chưa có `.env` (giá trị mặc định cho biến môi trường).
   - Còn tạm: S1 vẫn ghi outbox `trial.claim_audit.v1`; B2 thay bằng `trial.activated.v1`/`trial.rejected.v1`.
   - Email chuẩn hóa + chặn tempmail; Mailpit + xác minh email; NGINX giới hạn tốc độ `/api/auth/`.
   - Làm từng phần nhỏ, test sau mỗi phần.

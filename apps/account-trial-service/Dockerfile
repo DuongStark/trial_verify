@@ -29,11 +29,15 @@ COPY --from=build /app/node_modules/.prisma ./node_modules/.prisma
 COPY --from=build /app/node_modules/@prisma/client ./node_modules/@prisma/client
 
 COPY --from=build /app/dist ./dist
+# Schema + seed để container tự tạo bảng khi khởi động.
+COPY --from=build /app/prisma ./prisma
 
 USER node
 EXPOSE 3001
 
-HEALTHCHECK --interval=30s --timeout=3s --start-period=10s --retries=3 \
+HEALTHCHECK --interval=30s --timeout=3s --start-period=30s --retries=3 \
   CMD node -e "fetch('http://127.0.0.1:3001/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
 
-CMD ["node", "dist/main.js"]
+# Khởi động: đồng bộ bảng theo schema → seed dữ liệu tối thiểu → chạy API.
+# db push KHÔNG có --accept-data-loss: nếu schema mới làm mất dữ liệu, container dừng lại thay vì xóa.
+CMD ["sh", "-c", "npx prisma db push --skip-generate && node prisma/seed.js && exec node dist/main.js"]
