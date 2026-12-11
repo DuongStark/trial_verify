@@ -74,12 +74,16 @@ docker compose version
 
 ## Chạy dự án
 
-Sẽ cập nhật ở M1:
+Một lệnh, không cần chuẩn bị gì thêm:
 
 ```bash
-cp .env.example .env
 docker compose up --build
 ```
+
+- Các service tự tạo bảng và seed dữ liệu khi khởi động.
+- Biến môi trường có giá trị dev mặc định trong `docker-compose.yml`. Muốn đổi thì
+  `cp .env.example .env` rồi sửa; giá trị trong `.env` được ưu tiên.
+- Mở `http://localhost:8080/api/health/account` để kiểm tra.
 
 ## Tài liệu thiết kế
 

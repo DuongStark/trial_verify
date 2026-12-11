@@ -54,11 +54,18 @@ services:
       start_period: 20s
     restart: unless-stopped
 
+  # Mỗi service chỉ nhận đúng biến nó dùng (S2/S3 không cầm chuỗi kết nối DB của S1).
+  # ${BIEN:-mac_dinh}: lấy từ .env nếu có, không thì dùng giá trị dev mặc định,
+  # nhờ vậy `docker compose up` chạy được ngay cả khi chưa tạo .env.
   account-trial:
     build: ./apps/account-trial-service
-    env_file: .env
     environment:
       PORT: 3001
+      ACCOUNT_DATABASE_URL: ${ACCOUNT_DATABASE_URL:-postgresql://account_svc:account_pass@postgres:5432/account_trial_db}
+      JWT_SECRET: ${JWT_SECRET:-local_dev_jwt_secret_change_me}
+      INTERNAL_SERVICE_TOKEN: ${INTERNAL_SERVICE_TOKEN:-local_dev_internal_token}
+      RISK_SERVICE_URL: ${RISK_SERVICE_URL:-http://graph-risk:3002}
+      RISK_HTTP_TIMEOUT_MS: ${RISK_HTTP_TIMEOUT_MS:-2000}
     depends_on:
       postgres:
         condition: service_healthy
@@ -68,9 +75,9 @@ services:
 
   graph-risk:
     build: ./apps/graph-risk-service
-    env_file: .env
     environment:
       PORT: 3002
+      INTERNAL_SERVICE_TOKEN: ${INTERNAL_SERVICE_TOKEN:-local_dev_internal_token}
     depends_on:
       neo4j:
         condition: service_healthy
@@ -80,7 +87,6 @@ services:
 
   fraud-case:
     build: ./apps/fraud-case-service
-    env_file: .env
     environment:
       PORT: 3003
     depends_on:
