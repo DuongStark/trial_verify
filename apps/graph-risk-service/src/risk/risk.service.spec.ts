@@ -4,7 +4,6 @@ const INPUT = {
   claimId: 'claim-1',
   userId: 'user-1',
   campaignId: 'PREMIUM_7_DAYS',
-  evaluationVersion: 1,
 };
 
 describe('RiskService', () => {
@@ -16,18 +15,14 @@ describe('RiskService', () => {
       claimId: 'claim-1',
       userId: 'user-1',
       campaignId: 'PREMIUM_7_DAYS',
-      evaluationVersion: 1,
-      score: 0,
       level: 'LOW',
       decision: 'ALLOW',
-      groupScores: { D: 0, N: 0, I: 0, V: 0 },
       reasons: [],
     });
-    expect(result.assessmentKey).toBe('claim-1:1');
     expect(result.assessmentId).toHaveLength(64);
   });
 
-  it('cùng claim + version cho cùng assessmentId', () => {
+  it('cùng claim cho cùng assessmentId', () => {
     const service = new RiskService();
 
     const first = service.assess(INPUT);
@@ -36,12 +31,12 @@ describe('RiskService', () => {
     expect(first.assessmentId).toBe(second.assessmentId);
   });
 
-  it('version khác cho assessmentId khác', () => {
+  it('claim khác cho assessmentId khác', () => {
     const service = new RiskService();
 
-    const version1 = service.assess(INPUT);
-    const version2 = service.assess({ ...INPUT, evaluationVersion: 2 });
+    const first = service.assess(INPUT);
+    const second = service.assess({ ...INPUT, claimId: 'claim-2' });
 
-    expect(version1.assessmentId).not.toBe(version2.assessmentId);
+    expect(first.assessmentId).not.toBe(second.assessmentId);
   });
 });

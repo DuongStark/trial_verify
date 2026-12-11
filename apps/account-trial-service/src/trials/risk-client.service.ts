@@ -4,22 +4,14 @@ export interface RiskAssessmentInput {
   claimId: string;
   userId: string;
   campaignId: string;
-  evaluationVersion: number;
 }
 
 export interface RiskAssessmentResponse {
   assessmentId: string;
-  assessmentKey: string;
   claimId: string;
-  userId: string;
-  campaignId: string;
-  evaluationVersion: number;
-  score: number;
   level: string;
   decision: string;
-  groupScores: Record<string, number>;
   reasons: string[];
-  ruleVersion: string;
   evaluatedAt: string;
 }
 

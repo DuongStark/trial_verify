@@ -5,7 +5,6 @@ import {
   Logger,
   UnprocessableEntityException,
 } from '@nestjs/common';
-import { createHash } from 'node:crypto';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { CreateClaimDto } from './dto/create-claim.dto.js';
@@ -16,9 +15,7 @@ const CLAIM_SELECT = {
   claimId: true,
   campaignId: true,
   status: true,
-  evaluationVersion: true,
   assessmentId: true,
-  riskScore: true,
   riskLevel: true,
   decision: true,
   requestedAt: true,
@@ -36,9 +33,7 @@ export interface ClaimView {
   claimId: string;
   campaignId: string;
   status: string;
-  evaluationVersion: number;
   assessmentId: string | null;
-  riskScore: number | null;
   riskLevel: string | null;
   decision: string | null;
   requestedAt: Date;
@@ -101,11 +96,6 @@ export class TrialsService {
       });
     }
 
-    // Theo thiết kế: chỉ hash campaignId, không đưa fingerprint vào.
-    const requestHash = createHash('sha256')
-      .update(JSON.stringify({ campaignId: dto.campaignId }))
-      .digest('hex');
-
     let claim: ClaimView;
 
     try {
@@ -116,7 +106,6 @@ export class TrialsService {
             userId,
             campaignId: dto.campaignId,
             idempotencyKey: key,
-            requestHash,
           },
           select: CLAIM_SELECT,
         });
@@ -124,7 +113,6 @@ export class TrialsService {
         await tx.outboxEvent.create({
           data: {
             aggregateId: created.claimId,
-            aggregateVersion: 1,
             eventType: 'trial.claim_audit.v1',
             payloadJson: {
               claimId: created.claimId,
@@ -145,12 +133,7 @@ export class TrialsService {
         error instanceof Prisma.PrismaClientKnownRequestError &&
         error.code === 'P2002'
       ) {
-        claim = await this.resolveClaimConflict(
-          userId,
-          dto.campaignId,
-          key,
-          requestHash,
-        );
+        claim = await this.resolveClaimConflict(userId, dto.campaignId, key);
       } else {
         throw error;
       }
@@ -176,7 +159,6 @@ export class TrialsService {
         claimId: claim.claimId,
         userId,
         campaignId: claim.campaignId,
-        evaluationVersion: claim.evaluationVersion,
       });
     } catch (error) {
       // S2 lỗi/timeout: giữ claim PENDING_RISK_CHECK để retry sau.
@@ -201,17 +183,14 @@ export class TrialsService {
       where: {
         claimId: claim.claimId,
         status: 'PENDING_RISK_CHECK',
-        evaluationVersion: claim.evaluationVersion,
       },
       data: {
         assessmentId: assessment.assessmentId,
-        riskScore: assessment.score,
         riskLevel: assessment.level,
         decision: assessment.decision,
         reasonsJson: assessment.reasons,
         lastError: null,
         nextRetryAt: null,
-        version: { increment: 1 },
         ...changes,
       },
     });
@@ -238,7 +217,7 @@ export class TrialsService {
       }
       case 'VERIFY':
         // Việc sinh và gửi OTP làm ở bước sau.
-        return { status: 'VERIFY_REQUIRED', verificationState: 'PENDING' };
+        return { status: 'VERIFY_REQUIRED' };
       case 'REJECT':
         return { status: 'REJECTED' };
       default:
@@ -260,7 +239,6 @@ export class TrialsService {
       where: {
         claimId: claim.claimId,
         status: 'PENDING_RISK_CHECK',
-        evaluationVersion: claim.evaluationVersion,
       },
       data: {
         lastError: reason,
@@ -280,24 +258,22 @@ export class TrialsService {
     userId: string,
     campaignId: string,
     idempotencyKey: string,
-    requestHash: string,
   ): Promise<ClaimView> {
     const byKey = await this.prisma.trialClaim.findUnique({
       where: { userId_idempotencyKey: { userId, idempotencyKey } },
-      select: { ...CLAIM_SELECT, requestHash: true },
+      select: CLAIM_SELECT,
     });
 
     if (byKey) {
-      if (byKey.requestHash !== requestHash) {
+      if (byKey.campaignId !== campaignId) {
         throw new ConflictException({
           code: 'IDEMPOTENCY_KEY_REUSED',
-          message: 'Idempotency-Key đã được dùng với payload khác',
+          message: 'Idempotency-Key đã được dùng cho campaign khác',
         });
       }
 
-      // Cùng key + cùng payload: trả lại claim cũ, không tạo mới.
-      const { requestHash: _requestHash, ...claim } = byKey;
-      return claim;
+      // Cùng key + cùng campaign: trả lại claim cũ, không tạo mới.
+      return byKey;
     }
 
     const byCampaign = await this.prisma.trialClaim.findUnique({

@@ -2,17 +2,10 @@ import { RiskClient, RiskAssessmentResponse } from './risk-client.service.js';
 
 const ASSESSMENT: RiskAssessmentResponse = {
   assessmentId: 'assessment-1',
-  assessmentKey: 'claim-1:1',
   claimId: 'claim-1',
-  userId: 'user-1',
-  campaignId: 'PREMIUM_7_DAYS',
-  evaluationVersion: 1,
-  score: 0,
   level: 'LOW',
   decision: 'ALLOW',
-  groupScores: { D: 0, N: 0, I: 0, V: 0 },
   reasons: [],
-  ruleVersion: 'stub-v1',
   evaluatedAt: '2026-01-01T00:00:01.000Z',
 };
 
@@ -20,7 +13,6 @@ const INPUT = {
   claimId: 'claim-1',
   userId: 'user-1',
   campaignId: 'PREMIUM_7_DAYS',
-  evaluationVersion: 1,
 };
 
 describe('RiskClient', () => {

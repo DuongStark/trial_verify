@@ -1,4 +1,4 @@
-import { IsInt, IsNotEmpty, IsString, Min } from 'class-validator';
+import { IsNotEmpty, IsString } from 'class-validator';
 
 export class CreateAssessmentDto {
   @IsString({ message: 'claimId phải là chuỗi' })
@@ -12,8 +12,4 @@ export class CreateAssessmentDto {
   @IsString({ message: 'campaignId phải là chuỗi' })
   @IsNotEmpty({ message: 'campaignId không được để trống' })
   campaignId!: string;
-
-  @IsInt({ message: 'evaluationVersion phải là số nguyên' })
-  @Min(1, { message: 'evaluationVersion phải >= 1' })
-  evaluationVersion!: number;
 }

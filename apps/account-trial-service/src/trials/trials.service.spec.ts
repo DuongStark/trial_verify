@@ -4,7 +4,6 @@ import {
   UnprocessableEntityException,
 } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
-import { createHash } from 'node:crypto';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { RiskClient } from './risk-client.service.js';
 import { TrialsService } from './trials.service.js';
@@ -15,9 +14,7 @@ const CLAIM = {
   claimId: 'claim-1',
   campaignId: CAMPAIGN_ID,
   status: 'PENDING_RISK_CHECK',
-  evaluationVersion: 1,
   assessmentId: null,
-  riskScore: null,
   riskLevel: null,
   decision: null,
   requestedAt: new Date('2026-01-01T00:00:00Z'),
@@ -26,17 +23,10 @@ const CLAIM = {
 
 const ASSESSMENT = {
   assessmentId: 'assessment-1',
-  assessmentKey: 'claim-1:1',
   claimId: 'claim-1',
-  userId: 'user-1',
-  campaignId: CAMPAIGN_ID,
-  evaluationVersion: 1,
-  score: 0,
   level: 'LOW',
   decision: 'ALLOW',
-  groupScores: { D: 0, N: 0, I: 0, V: 0 },
   reasons: [],
-  ruleVersion: 'stub-v1',
   evaluatedAt: '2026-01-01T00:00:01.000Z',
 };
 
@@ -45,16 +35,9 @@ const ACTIVE_CLAIM = {
   status: 'ACTIVE',
   expiresAt: new Date('2026-01-08T00:00:01Z'),
   assessmentId: ASSESSMENT.assessmentId,
-  riskScore: ASSESSMENT.score,
   riskLevel: ASSESSMENT.level,
   decision: ASSESSMENT.decision,
 };
-
-function expectedRequestHash(campaignId: string): string {
-  return createHash('sha256')
-    .update(JSON.stringify({ campaignId }))
-    .digest('hex');
-}
 
 function uniqueConstraintError(): Prisma.PrismaClientKnownRequestError {
   return new Prisma.PrismaClientKnownRequestError('Unique constraint failed', {
@@ -171,14 +154,12 @@ describe('TrialsService', () => {
           userId: 'user-1',
           campaignId: CAMPAIGN_ID,
           idempotencyKey: 'key-1',
-          requestHash: expectedRequestHash(CAMPAIGN_ID),
         },
         select: expect.any(Object),
       });
       expect(tx.outboxEvent.create).toHaveBeenCalledWith({
         data: expect.objectContaining({
           aggregateId: CLAIM.claimId,
-          aggregateVersion: 1,
           eventType: 'trial.claim_audit.v1',
         }),
       });
@@ -186,13 +167,11 @@ describe('TrialsService', () => {
         claimId: CLAIM.claimId,
         userId: 'user-1',
         campaignId: CAMPAIGN_ID,
-        evaluationVersion: 1,
       });
       expect(prisma.trialClaim.updateMany).toHaveBeenCalledWith({
         where: {
           claimId: CLAIM.claimId,
           status: 'PENDING_RISK_CHECK',
-          evaluationVersion: 1,
         },
         data: expect.objectContaining({
           status: 'ACTIVE',
@@ -285,7 +264,6 @@ describe('TrialsService', () => {
         where: {
           claimId: CLAIM.claimId,
           status: 'PENDING_RISK_CHECK',
-          evaluationVersion: 1,
         },
         data: expect.not.objectContaining({ status: expect.anything() }),
       });
@@ -361,7 +339,6 @@ describe('TrialsService', () => {
         where: {
           claimId: CLAIM.claimId,
           status: 'PENDING_RISK_CHECK',
-          evaluationVersion: 1,
         },
         data: expect.objectContaining({
           lastError: 'S2 trả HTTP 503',
@@ -407,10 +384,7 @@ describe('TrialsService', () => {
         durationDays: 7,
       });
       prisma.$transaction.mockRejectedValue(uniqueConstraintError());
-      prisma.trialClaim.findUnique.mockResolvedValue({
-        ...ACTIVE_CLAIM,
-        requestHash: expectedRequestHash(CAMPAIGN_ID),
-      });
+      prisma.trialClaim.findUnique.mockResolvedValue(ACTIVE_CLAIM);
 
       const result = await createService(prisma, risk).createClaim(
         'user-1',
@@ -419,7 +393,6 @@ describe('TrialsService', () => {
       );
 
       expect(result).toEqual(ACTIVE_CLAIM);
-      expect(result).not.toHaveProperty('requestHash');
       expect(risk.assess).not.toHaveBeenCalled();
     });
 
@@ -431,10 +404,7 @@ describe('TrialsService', () => {
         durationDays: 7,
       });
       prisma.$transaction.mockRejectedValue(uniqueConstraintError());
-      prisma.trialClaim.findUnique.mockResolvedValue({
-        ...CLAIM,
-        requestHash: expectedRequestHash(CAMPAIGN_ID),
-      });
+      prisma.trialClaim.findUnique.mockResolvedValue(CLAIM);
       risk.assess.mockResolvedValue(ASSESSMENT);
       prisma.trialClaim.findUniqueOrThrow.mockResolvedValue(ACTIVE_CLAIM);
 
@@ -448,7 +418,7 @@ describe('TrialsService', () => {
       expect(risk.assess).toHaveBeenCalledOnce();
     });
 
-    it('trả 409 IDEMPOTENCY_KEY_REUSED khi cùng key nhưng khác payload', async () => {
+    it('trả 409 IDEMPOTENCY_KEY_REUSED khi cùng key nhưng khác campaign', async () => {
       const prisma = createPrismaMock();
       prisma.trialCampaign.findUnique.mockResolvedValue({
         active: true,
@@ -457,7 +427,7 @@ describe('TrialsService', () => {
       prisma.$transaction.mockRejectedValue(uniqueConstraintError());
       prisma.trialClaim.findUnique.mockResolvedValue({
         ...CLAIM,
-        requestHash: 'hash-cua-payload-khac',
+        campaignId: 'CAMPAIGN_KHAC',
       });
 
       await expect(
