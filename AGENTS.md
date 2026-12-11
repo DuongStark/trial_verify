@@ -58,7 +58,8 @@ Mỗi bước nên có:
 - Công nghệ: NestJS + TypeScript, PostgreSQL, Neo4j, RabbitMQ, NGINX, React, Mailpit.
 - **Auto 100%**, không admin duyệt trial.
 - **4 lớp rào**: email thật đã xác minh → một thiết bị một trial → số điện thoại cho ca nghi ngờ → không lộ lý do.
-- **Thiết kế chốt: `THIET_KE_CHOT.md`** (v5 rút gọn). Bản v2/v4 và đặc tả S3 cũ nằm trong `docs/archive/`,
+- **Thiết kế chốt: `THIET_KE_CHOT.md`** (v5.1, đã rà với đề bài gốc `bai-tap-lon-yeu-cau-gui-sinh-vien_1.docx` ngày 11/12;
+  mục 12 là bảng đối chiếu). Bản đọc hiểu đầy đủ: `explanations/bao-cao-tong-the-v5.html`. Bản v2/v4 và đặc tả S3 cũ nằm trong `docs/archive/`,
   chỉ để tham khảo.
 
 ## 6. Trạng thái hiện tại
@@ -95,6 +96,7 @@ Mỗi bước nên có:
 - **Đã xong thêm (10/12)**: auto policy 3c (commit `3f6e16a`), xóa code mẫu Hello World,
   bỏ `try/catch` nuốt lỗi trong `keepPending`, viết `THIET_KE_CHOT.md`.
 - **Bước tiếp theo — B1** (xem `THIET_KE_CHOT.md` mục 10):
+  - S1 tự tạo bảng + seed khi container khởi động (đề bài bắt buộc chạy bằng một lệnh).
   - Dọn schema S1 theo mục 3.1 (bỏ `request_hash` và các cột thừa; người dùng đã đồng ý
     `prisma db push --accept-data-loss`).
   - Email chuẩn hóa + chặn tempmail; Mailpit + xác minh email; NGINX giới hạn tốc độ `/api/auth/`.

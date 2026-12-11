@@ -1,6 +1,6 @@
 # THIẾT KẾ CHỐT — Hệ thống chống lạm dụng trial đa tài khoản
 
-**Phiên bản:** v5 rút gọn — chốt ngày 10/12/2026
+**Phiên bản:** v5.1 rút gọn — chốt ngày 10/12/2026, rà lại với đề bài gốc ngày 11/12/2026 (xem mục 12)
 **Hạn nộp:** 22/12/2026
 **Thay thế:** thiết kế v4 và đặc tả S3 cũ (đã chuyển vào `docs/archive/`).
 
@@ -37,7 +37,7 @@
   - Riêng `gmail.com` / `googlemail.com`: bỏ thêm dấu chấm, đổi `googlemail.com` → `gmail.com`.
   - Dạng chuẩn là **duy nhất** → `409 EMAIL_ALREADY_EXISTS`.
   - Vẫn lưu email người dùng gõ (chữ thường) để hiển thị và gửi thư.
-- **Giới hạn tốc độ ở NGINX** cho `/api/auth/`: mỗi IP dồn tối đa 20 request, sau đó 10 request/phút. Vượt → `429`, chờ là được. Chỉ để chặn bot, **không** dùng để chặn người (IP công cộng có thể dùng chung cho cả nghìn người).
+- **Giới hạn tốc độ ở NGINX** cho `/api/auth/register`: mỗi IP dồn tối đa 20 request, sau đó 10 request/phút. Vượt → `429`, chờ là được. Chỉ để chặn bot, **không** dùng để chặn người (IP công cộng có thể dùng chung cho cả nghìn người).
 
 ### Lớp 2 — Một thiết bị một trial (S2)
 
@@ -59,6 +59,23 @@
 - User bị từ chối chỉ thấy: *"Hiện chưa thể cấp bản dùng thử. Tài khoản của bạn vẫn hoạt động bình thường."*
 - Từ chối là **từ chối mềm**: không khóa tài khoản.
 - Lý do chi tiết chỉ admin xem trong S3.
+
+### Quy tắc nghiệp vụ (đề bài yêu cầu ít nhất 5)
+
+| Mã | Quy tắc | Vi phạm thì |
+|---|---|---|
+| BR-01 | Một hộp thư chỉ đăng ký được một tài khoản, kể cả khi viết dưới dạng biến thể | 409 `EMAIL_ALREADY_EXISTS` |
+| BR-02 | Không nhận email dùng một lần | 422 `DISPOSABLE_EMAIL_NOT_ALLOWED` |
+| BR-03 | Phải xác minh email mới được xin trial | 403 `EMAIL_NOT_VERIFIED` |
+| BR-04 | Mỗi tài khoản chỉ nhận một trial cho mỗi campaign | 409 `TRIAL_ALREADY_CLAIMED` |
+| BR-05 | Gửi lại cùng một yêu cầu không tạo claim thứ hai | Trả claim cũ; dùng lại key cho campaign khác → 409 `IDEMPOTENCY_KEY_REUSED` |
+| BR-06 | Không cấp trial khi chưa có kết quả chấm rủi ro | Claim giữ `PENDING_RISK_CHECK`, trả 202 |
+| BR-07 | Mỗi thiết bị chỉ nhận một trial cho mỗi campaign | Claim `REJECTED` (từ chối mềm) |
+| BR-08 | Ca nghi ngờ phải xác minh số điện thoại; mỗi số chỉ dùng một lần cho mỗi campaign | 409 `PHONE_ALREADY_USED` |
+| BR-09 | Nhập sai mã điện thoại 5 lần thì claim bị từ chối | Claim `REJECTED` |
+| BR-10 | Một claim chỉ có một kết quả chấm, không chấm lại bằng dữ liệu khác | 409 `ASSESSMENT_CONFLICT` (S2) |
+| BR-11 | Mỗi claim có tối đa một hồ sơ điều tra | Event lặp bị bỏ qua (S3) |
+| BR-12 | Hồ sơ chỉ được kết luận một lần, và chỉ khi đã có đủ thông tin liên quan | 409 `CASE_ALREADY_CLOSED`, 409 `CASE_NOT_READY` (S3) |
 
 ### Chưa chặn được (nói thẳng khi vấn đáp)
 
@@ -94,12 +111,24 @@ S1 ──SMTP──► Mailpit   (email xác minh, SMS giả lập)
 
 Không service nào đọc database của service khác.
 
+### Timeout và quy tắc thử lại của từng lời gọi
+
+| Lời gọi | Timeout | Thử lại | Khi vẫn lỗi |
+|---|---|---|---|
+| S1 → S2 chấm điểm (POST) | 2 giây | Không thử lại ngay (user đang chờ). Retry worker thử lại mỗi 15 giây | Claim giữ PENDING, trả 202 |
+| S3 → S2 tài khoản liên quan (GET, chạy nền) | 3 giây | Worker thử lại mỗi 30 giây | Hồ sơ vẫn còn, enrichment `PENDING` |
+| S3 → S2 đồ thị (GET, admin đang chờ) | 3 giây | Thử lại ngay 1 lần (GET không gây tác dụng phụ) | 503 `RISK_SERVICE_UNAVAILABLE` hoặc 504 `RISK_SERVICE_TIMEOUT` |
+| S1 → RabbitMQ | 2 giây | Outbox gửi lại mỗi 2 giây | Event nằm trong outbox, không mất |
+
+**Phân biệt hai loại lỗi:** lỗi nghiệp vụ trả 4xx (người gọi sai, gọi lại cũng vô ích). Lỗi hạ tầng trả 503 (service kia không trả lời được) hoặc 504 (service kia trả lời quá chậm).
+
 ### Vì sao dùng REST ở đây, RabbitMQ ở kia
 
 | Luồng | Cách | Lý do |
 |---|---|---|
 | S1 hỏi S2 chấm điểm | REST | Cần kết quả ngay mới quyết định được |
 | S3 hỏi S2 tài khoản liên quan | REST | Truy vấn đọc, cần dữ liệu trả về |
+| S3 hỏi S2 đồ thị để admin xem | REST | Admin đang chờ trên màn hình; S2 lỗi thì báo 503/504 |
 | S1 báo kết quả trial | RabbitMQ | User không cần chờ; S3 sập không được làm hỏng claim; không được mất event; một event, hai nơi nhận |
 
 ### Vì sao S2 phải nhận event trial
@@ -158,7 +187,8 @@ S2 tự nhớ ngay các claim nó chấm **ALLOW**. Nhưng claim **VERIFY → x�
    - Trùng (user, key) cùng campaign → trả claim cũ. Khác campaign → 409 `IDEMPOTENCY_KEY_REUSED`.
    - Trùng (user, campaign) với key khác → 409 `TRIAL_ALREADY_CLAIMED`.
 3. Gọi S2 qua circuit breaker (timeout 2 giây).
-   - Lỗi/timeout/cầu dao đang ngắt → giữ `PENDING_RISK_CHECK`, ghi `last_error`, hẹn `next_retry_at`.
+   - Lỗi hạ tầng (timeout, mất kết nối, 5xx) hoặc cầu dao đang ngắt → giữ `PENDING_RISK_CHECK`, ghi `last_error`, hẹn `next_retry_at`.
+   - S2 trả 4xx → cũng giữ PENDING và ghi `last_error`, nhưng **không hẹn thử lại**: dữ liệu gửi đi sai thì gửi lại cũng sai.
 4. Áp kết quả — **chỉ khi claim vẫn còn `PENDING_RISK_CHECK`** (chống ghi đè), trong một transaction cùng outbox:
    - `ALLOW` → `ACTIVE` + outbox `trial.activated.v1`
    - `VERIFY` → `VERIFY_REQUIRED` (chưa phát event)
@@ -201,7 +231,7 @@ S2 tự nhớ ngay các claim nó chấm **ALLOW**. Nhưng claim **VERIFY → x�
 ### 4.1. Đồ thị (Neo4j)
 
 ```text
-(:User {userId, createdAt})
+(:User {userId})
 (:Device {key})                 key = HMAC(visitorId)
 (:Ip {key})                     key = HMAC(ip)
 (:Assessment {claimId, campaignId, decision, riskLevel, reasons, evaluatedAt})
@@ -228,31 +258,34 @@ Unique: `User.userId`, `Device.key`, `Ip.key`, `Assessment.claimId`, `Trial.clai
 | 3 | Không có dấu vân tay thiết bị | D | VERIFY | `DEVICE_MISSING` |
 | 4 | Thiết bị gắn với 1–2 tài khoản khác | D | VERIFY | `DEVICE_SHARED` |
 | 5 | IP (không phải mạng công cộng) có tài khoản khác nhận trial | N | VERIFY | `IP_RECENT_TRIAL` |
-| 6 | Tài khoản tạo chưa đầy 10 phút | V | VERIFY | `ACCOUNT_TOO_NEW` |
+| 6 | IP này có ≥ 3 tài khoản khác gửi claim trong 10 phút qua (tính cả mạng công cộng) | V | VERIFY | `CLAIM_BURST` |
 | — | Còn lại | — | ALLOW | — |
 
 - Ghi **tất cả** mã lý do khớp, quyết định lấy mức nặng nhất.
 - Mức rủi ro: ALLOW = LOW, VERIFY = MEDIUM, REJECT = HIGH.
 - Nhóm **I** (danh tính) nằm ở S1: tempmail, biến thể email, số điện thoại trùng.
 - IP **một mình không bao giờ dẫn tới REJECT**.
+- **Không** dùng luật "tài khoản mới tạo thì nghi ngờ": người thật thường đăng ký xong là xin trial ngay, luật đó sẽ bắt gần như mọi người xác minh số điện thoại.
+- Đánh đổi của luật 1: người thứ hai dùng chung máy (gia đình), hoặc hai máy cùng cấu hình bị FingerprintJS cho trùng dấu vân tay, sẽ bị từ chối oan. Chấp nhận vì từ chối là mềm (tài khoản vẫn dùng được) và hồ sơ ở S3 cho admin thấy để kết luận "từ chối oan".
 
 ### 4.3. API
 
 | Method | Endpoint | Auth | Ghi chú |
 |---|---|---|---|
-| POST | `/internal/risk/assessments` | internal token | Idempotent theo `claimId`: đã chấm thì trả lại kết quả cũ |
+| POST | `/internal/risk/assessments` | internal token | Idempotent theo `claimId`: gửi lại y hệt thì trả kết quả cũ. Cùng `claimId` nhưng khác user/campaign → 409 `ASSESSMENT_CONFLICT` |
 | GET | `/internal/graph/users/{userId}/neighbors` | internal token | Tài khoản chung thiết bị/IP (bỏ mạng công cộng), tối đa 50 |
+| GET | `/internal/graph/users/{userId}/graph` | internal token | Đồ thị 1 bước quanh user, tối đa 100 node; 404 `USER_NOT_IN_GRAPH` |
 | GET | `/api/risk/assessments/{claimId}` | ADMIN | 404 `ASSESSMENT_NOT_FOUND` |
-| GET | `/api/risk/users/{userId}/graph` | ADMIN | Đồ thị 1 bước quanh user, tối đa 100 node |
 | GET | `/health` | public | |
 
-- Đầu vào chấm điểm: `claimId`, `userId`, `campaignId`, `accountCreatedAt`, `visitorId` (có thể null), `ip`.
+- Đầu vào chấm điểm: `claimId`, `userId`, `campaignId`, `visitorId` (có thể null), `ip`.
+- Admin xem đồ thị qua S3 (`/api/cases/{id}/graph`), không gọi thẳng S2.
 - S2 kiểm tra JWT admin bằng cùng `JWT_SECRET` với S1.
 
 ### 4.4. Nhận event
 
-- Queue `risk.trial-events` nhận `trial.activated.v1`, `trial.rejected.v1`.
-- `trial.activated` → ghi "user này đã nhận trial campaign X".
+- Queue `risk.trial-events` chỉ nhận `trial.activated.v1` — S2 chỉ nghe thứ nó cần.
+- Nhận được → ghi "user này đã nhận trial campaign X".
 - Chống trùng: `ProcessedEvent` ghi trong cùng transaction Neo4j.
 
 ---
@@ -270,8 +303,8 @@ Unique: `User.userId`, `Device.key`, `Ip.key`, `Assessment.claimId`, `Trial.clai
 
 ### 5.2. Dữ liệu (PostgreSQL)
 
-- **`fraud_cases`**: `case_id`, `claim_id` (unique), `user_id`, `campaign_id`, `case_type`, `risk_level`, `reasons_json`, `severity` (P1/P2/P3), `related_user_ids` (json), `enrichment_status` (PENDING/DONE), `enrichment_attempts`, `last_error`, `created_at`.
-- **`case_events`**: `id`, `case_id`, `event_type` (`CASE_CREATED`, `CASE_ENRICHED`…), `payload_json`, `created_at`. **Chỉ ghi thêm, không sửa/xóa.**
+- **`fraud_cases`**: `case_id`, `claim_id` (unique), `user_id`, `campaign_id`, `case_type`, `risk_level`, `reasons_json`, `severity` (P1/P2/P3), `related_user_ids` (json), `enrichment_status` (PENDING/DONE), `enrichment_attempts`, `last_error`, `status` (OPEN/CLOSED), `conclusion` (CONFIRMED_FRAUD / FALSE_POSITIVE), `conclusion_note`, `closed_at`, `created_at`.
+- **`case_events`**: `id`, `case_id`, `event_type` (`CASE_CREATED`, `CASE_ENRICHED`, `CASE_CLOSED`), `payload_json`, `created_at`. **Chỉ ghi thêm, không sửa/xóa.**
 - **`s3_inbox`**: `event_id`, `processed_at`.
 
 ### 5.3. Xử lý event
@@ -289,15 +322,24 @@ Trong **một transaction**: inbox đã có `eventId` → bỏ qua. Chưa có �
 - Có ≥ 2 hồ sơ liên quan (của các user trong `related_user_ids`) → tăng một mức (tối đa P1).
 - Mức ưu tiên **chỉ để điều tra**, không ảnh hưởng tới việc cấp trial.
 
-### 5.6. API (chỉ ADMIN)
+### 5.6. Kết luận hồ sơ
 
-| Method | Endpoint | Lỗi nghiệp vụ |
+- Admin đọc hồ sơ rồi ghi kết luận: `CONFIRMED_FRAUD` (đúng là gian lận) hoặc `FALSE_POSITIVE` (từ chối oan), kèm ghi chú.
+- Chỉ kết luận được khi hồ sơ đã có đủ thông tin liên quan (enrichment `DONE`) → nếu chưa: 409 `CASE_NOT_READY`.
+- Mỗi hồ sơ chỉ kết luận một lần → kết luận lại: 409 `CASE_ALREADY_CLOSED`.
+- Kết luận **không đổi trạng thái trial** — quyết định cấp trial vẫn tự động 100%. Kết luận dùng để đo **tỷ lệ từ chối oan** trên dashboard, tức là đo chất lượng của bộ luật.
+
+### 5.7. API (chỉ ADMIN)
+
+| Method | Endpoint | Lỗi |
 |---|---|---|
-| GET | `/api/cases?severity=&type=` | 422 `INVALID_FILTER` |
+| GET | `/api/cases?severity=&type=&status=` | 422 `INVALID_FILTER` |
 | GET | `/api/cases/{id}` | 404 `CASE_NOT_FOUND` |
 | GET | `/api/cases/{id}/events` | 404 `CASE_NOT_FOUND` |
 | GET | `/api/cases/{id}/related` | 404 `CASE_NOT_FOUND` — tính lúc đọc từ `related_user_ids` |
-| GET | `/api/dashboard/overview` | — số hồ sơ theo loại, mức ưu tiên, số hồ sơ chờ enrichment |
+| GET | `/api/cases/{id}/graph` | Gọi S2 trực tiếp. S2 không trả lời → **503** `RISK_SERVICE_UNAVAILABLE`; quá 3 giây → **504** `RISK_SERVICE_TIMEOUT` |
+| POST | `/api/cases/{id}/conclusion` | 409 `CASE_NOT_READY`, 409 `CASE_ALREADY_CLOSED`, 404 `CASE_NOT_FOUND` |
+| GET | `/api/dashboard/overview` | — số hồ sơ theo loại, mức ưu tiên, trạng thái; số hồ sơ chờ enrichment; tỷ lệ từ chối oan |
 | GET | `/health` | — |
 
 USER gọi → 403 `NOT_ADMIN`.
@@ -307,7 +349,7 @@ USER gọi → 403 `NOT_ADMIN`.
 ## 6. RabbitMQ
 
 - Exchange `fraud.events` (topic, durable).
-- Queue `case.trial-events` (S3) và `risk.trial-events` (S2), cùng nhận routing key `trial.*`.
+- Queue `case.trial-events` (S3) nhận routing key `trial.*`. Queue `risk.trial-events` (S2) chỉ nhận `trial.activated.v1`.
 - Mỗi queue có dead-letter sang exchange `fraud.dlx` → queue `fraud.dlq`.
 - Message persistent; consumer ack thủ công; prefetch 5.
 - Message sai định dạng → **đưa thẳng vào DLQ**. Lỗi khác → giao lại một lần; lần hai vẫn lỗi → DLQ.
@@ -336,8 +378,12 @@ Event mẫu:
 
 - Container: `gateway`, `account-trial`, `graph-risk`, `fraud-case`, `web`, `postgres`, `neo4j`, `rabbitmq`, `mailpit`.
 - Chỉ `gateway` mở cổng public `8080`. Mailpit mở giao diện web tại `127.0.0.1:8025` để xem thư khi demo.
-- NGINX: định tuyến như hiện tại, chặn `/internal/`, giới hạn tốc độ `/api/auth/`, `/` → web.
+- NGINX: định tuyến như hiện tại, chặn `/internal/`, giới hạn tốc độ `/api/auth/register`, `/` → web.
 - Seed: campaign `PREMIUM_7_DAYS` và một tài khoản ADMIN.
+- **Chạy bằng đúng một lệnh `docker compose up`** (đề bài bắt buộc, demo chiếm 3 điểm):
+  - S1 và S3 tự tạo bảng và seed khi container khởi động. S2 tự tạo ràng buộc Neo4j. Các service tự khai báo exchange/queue.
+  - `docker-compose.yml` có sẵn giá trị mặc định cho biến môi trường, nên không cần tạo `.env` mới chạy được.
+- Có script `scripts/reset-demo.sh` đưa dữ liệu về trạng thái sạch trước khi demo.
 
 ---
 
@@ -347,13 +393,15 @@ Event mẫu:
 
 | Mã | Làm gì | Đo gì |
 |---|---|---|
-| FAULT-01 | Tắt S2, tạo claim, bật lại S2 | Claim trả 202 PENDING, không ACTIVE; thời gian tới khi worker xử lý xong |
+| FAULT-01 | Tắt S2, tạo claim, bật lại S2 | Claim trả 202 PENDING, không ACTIVE. So sánh tắt và bật retry worker: số claim còn kẹt PENDING sau khi S2 sống lại, thời gian tới khi xử lý xong |
 | FAULT-02 | Tắt S3, tạo claim bị từ chối, bật lại S3; gửi event trùng; gửi message hỏng | Số message chờ trong queue; đúng 1 hồ sơ; event trùng bị bỏ qua; message hỏng nằm trong DLQ |
 | FAULT-03 | `docker compose pause graph-risk` (S2 treo) | Thời gian phản hồi claim khi tắt và khi bật cầu dao (~2000 ms so với ~10 ms) |
 
 ### 8.2. Kịch bản đánh giá
 
-Script tạo dữ liệu theo 5 nhóm: người bình thường, sinh viên chung wifi trường, gia đình chung máy, kẻ gian một máy nhiều tài khoản, bot đăng ký hàng loạt. So sánh **chỉ dùng IP** với **4 lớp**: số trial gian lận bị chặn, số người thật bị từ chối oan.
+Script tạo dữ liệu theo 5 nhóm: người bình thường, sinh viên chung wifi trường, gia đình chung máy, kẻ gian một máy nhiều tài khoản, bot gửi claim dồn dập. So sánh **chỉ dùng IP** với **bộ luật mục 4.2**: số trial gian lận bị chặn, số người thật bị từ chối oan.
+
+Script gọi thẳng API chấm điểm của S2 trong mạng Docker, vì phải tự đặt IP và dấu vân tay cho từng tài khoản giả lập. Đi qua gateway thì mọi request đều mang IP của máy chạy script.
 
 ### 8.3. Khác
 
@@ -378,18 +426,19 @@ Mỗi bước: code → test → người dùng đọc hiểu, trả lời 2–3
 
 | Ngày | Bước | Nội dung |
 |---|---|---|
-| 10–11/12 | B1 | Tài liệu chốt; dọn schema S1; email chuẩn hóa + chặn tempmail; Mailpit + xác minh email; NGINX giới hạn tốc độ |
-| 12 | B2 | Claim gửi dấu vân tay/IP; outbox kết quả; `GET /claims/{id}`; xác minh số điện thoại |
-| 13 | B3 | Outbox publisher; RabbitMQ; S3 nhận event, tạo hồ sơ, inbox, DLQ |
-| 14–15 | B4 | S2 thật: Neo4j, luật mục 4.2; S2 nhận event trial |
-| 16 | B5 | Circuit breaker + retry worker; FAULT-01/02/03 |
-| 17 | B6 | S3 enrichment, hồ sơ liên quan, mức ưu tiên, dashboard; API admin của S2 |
-| 18–19 | B7 | React |
-| 20 | B8 | Swagger, Postman, script đánh giá, CI |
-| 21–22 | — | Dự phòng, ôn vấn đáp |
+| 11–12/12 | B1 | Dọn schema S1; S1 tự tạo bảng + seed khi khởi động; email chuẩn hóa + chặn tempmail; Mailpit + xác minh email; NGINX giới hạn tốc độ |
+| 13 | B2 | Claim gửi dấu vân tay/IP; outbox kết quả; `GET /claims/{id}`; xác minh số điện thoại |
+| 14 | B3 | Outbox publisher; RabbitMQ; S3 nhận event, tạo hồ sơ, inbox, DLQ |
+| 15–16 | B4 | S2 thật: Neo4j, luật mục 4.2; S2 nhận event trial |
+| 17 | B5 | Circuit breaker + retry worker; FAULT-01/02/03 có số liệu |
+| 18 | B6 | S3 enrichment, hồ sơ liên quan, mức ưu tiên, đồ thị (503/504), kết luận hồ sơ, dashboard |
+| 19 | B7 | React |
+| 20 | B8 | Swagger → OpenAPI, Postman, script đánh giá, CI |
+| 21 | B9 | Báo cáo PDF ≥ 30 trang (viết lại theo v5, có khai báo dùng AI), slide ≤ 10 |
+| 22 | — | Dự phòng, tập demo, ôn vấn đáp |
 
-**Nếu trễ, cắt theo thứ tự:** đồ thị Cytoscape → CI → API admin của S2 → trang admin React.
-**Không cắt:** 4 lớp rào, RabbitMQ + outbox + inbox + DLQ, circuit breaker, 3 fault test, OpenAPI, Postman.
+**Nếu trễ, cắt theo thứ tự:** đồ thị Cytoscape trên giao diện → trang admin React (demo bằng Postman) → script đánh giá.
+**Không cắt:** 4 lớp rào, RabbitMQ + outbox + inbox + DLQ, circuit breaker, CI (ba mục này cộng lại đủ +1,0 điểm cộng tối đa), 3 fault test, OpenAPI, Postman, chạy bằng một lệnh.
 
 ---
 
@@ -406,3 +455,26 @@ Mỗi bước: code → test → người dùng đọc hiểu, trả lời 2–3
 | Retention, job đóng hồ sơ, bảng audit an ninh riêng | Ngoài trọng tâm SOA; ghi vào phần hạn chế |
 | Backoff nhiều bậc, metric Prometheus, `/ready`, `/api/admin/stats` | Số liệu lấy bằng script; health là đủ |
 | `request_hash`, `evaluation_version`, `version`, `monitored`… | Không còn cần sau khi đơn giản hóa |
+
+---
+
+## 12. Đối chiếu với đề bài gốc (rà ngày 11/12)
+
+Nguồn: `bai-tap-lon-yeu-cau-gui-sinh-vien_1.docx`.
+
+| # | Đề bài yêu cầu | Đáp ứng ở đâu |
+|---|---|---|
+| 1 | Bài toán, người dùng, ≥ 5 quy tắc nghiệp vụ | Mục 0, 1; 12 quy tắc BR-01…BR-12 |
+| 2 | Nhóm 2 người: ≥ 2 service, mã nguồn và dữ liệu riêng, giải thích vì sao chia | 3 service, 3 kho dữ liệu; mục 2 |
+| 3 | Mỗi service ≥ 4 endpoint REST, ≥ 1 lỗi 4xx thể hiện quy tắc nghiệp vụ, có OpenAPI | S1: 10 endpoint; S2: 4 (409 `ASSESSMENT_CONFLICT`); S3: 7 (409 `CASE_ALREADY_CLOSED`, `CASE_NOT_READY`); mục 8.3 |
+| 4 | Gateway là điểm vào duy nhất, chỉ định tuyến và áp chính sách | NGINX: định tuyến, giới hạn tốc độ, chặn `/internal/`; không có luật nghiệp vụ |
+| 5 | Mọi lời gọi có timeout + quy tắc thử lại; phân biệt 4xx với 503/504; địa chỉ từ biến môi trường; `/health` | Bảng timeout ở mục 2; 503/504 ở `/api/cases/{id}/graph` |
+| 6 | Luồng ≥ 2 service, xử lý lỗi giữa chừng (PENDING) | Luồng claim S1 → S2 → S3; `PENDING_RISK_CHECK` + retry worker |
+| 7 | Dockerfile từng service, chạy bằng một lệnh | Mục 7 |
+| 8 | Postman ≥ 10 request; ≥ 2 tình huống lỗi có số liệu trước và sau | Mục 8.1 (3 tình huống), 8.3 |
+| + | RabbitMQ luồng phụ, consumer idempotent, DLQ (+0,5) | Mục 6 |
+| + | Circuit breaker (+0,25) | Mục 3.4 |
+| + | CI chạy test tự động (+0,25) | Mục 8.3 |
+| + | JWT tại gateway (+0,25) | Không làm: điểm cộng tối đa là +1,0 và ba mục trên đã đủ |
+
+Sản phẩm nộp: báo cáo PDF ≥ 30 trang, mã nguồn trên Git, tệp OpenAPI, Postman collection, slide ≤ 10, khai báo dùng AI trong báo cáo. Vấn đáp chấm **riêng từng thành viên**: cả hai người phải giải thích được phần mình phụ trách.
