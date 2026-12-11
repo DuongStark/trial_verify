@@ -12,6 +12,7 @@ import { PrismaService } from '../prisma/prisma.service.js';
 import { BCRYPT_ROUNDS, JWT_EXPIRES_IN_SECONDS } from './auth.constants.js';
 import { LoginDto } from './dto/login.dto.js';
 import { canonicalEmail, isDisposableEmail } from './email-rules.js';
+import { EmailVerificationService } from './email-verification.service.js';
 import { RegisterDto } from './dto/register.dto.js';
 
 export interface RegisterResult {
@@ -34,6 +35,7 @@ export class AuthService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly jwtService: JwtService,
+    private readonly emailVerification: EmailVerificationService,
   ) {}
 
   async register(dto: RegisterDto): Promise<RegisterResult> {
@@ -69,6 +71,16 @@ export class AuthService {
       });
 
       this.logger.log(`Đã tạo tài khoản ${account.userId}`);
+
+      // Gửi mail lỗi không làm hỏng việc đăng ký: tài khoản đã tạo xong,
+      // người dùng bấm "gửi lại mã" là được. Lỗi vẫn được ghi log để biết.
+      try {
+        await this.emailVerification.issue(account.userId, account.emailNormalized);
+      } catch (error) {
+        this.logger.warn(
+          `Chưa gửi được mã xác minh cho ${account.userId}: ${error instanceof Error ? error.message : 'lỗi không rõ'}`,
+        );
+      }
 
       return {
         userId: account.userId,

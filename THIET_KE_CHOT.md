@@ -169,8 +169,8 @@ Danh sách tempmail: `apps/account-trial-service/data/disposable-email-domains.t
 |---|---|---|---|
 | POST | `/api/auth/register` | public | 409 `EMAIL_ALREADY_EXISTS`, 422 `DISPOSABLE_EMAIL_NOT_ALLOWED` |
 | POST | `/api/auth/login` | public | 401 `INVALID_CREDENTIALS` |
-| POST | `/api/auth/email/verify` | USER | 422 `INVALID_CODE`, 422 `CODE_EXPIRED` |
-| POST | `/api/auth/email/resend` | USER | 429 `RESEND_TOO_SOON` |
+| POST | `/api/auth/email/verify` | USER | 422 `INVALID_CODE`, 422 `CODE_EXPIRED`, 422 `TOO_MANY_ATTEMPTS`, 409 `EMAIL_ALREADY_VERIFIED` |
+| POST | `/api/auth/email/resend` | USER | 429 `RESEND_TOO_SOON`, 409 `EMAIL_ALREADY_VERIFIED` |
 | GET | `/api/users/me` | USER | 401 |
 | GET | `/api/trials/campaigns` | USER | 401 |
 | POST | `/api/trials/claims` | USER | 403 `EMAIL_NOT_VERIFIED`, 409 `TRIAL_ALREADY_CLAIMED`, 409 `IDEMPOTENCY_KEY_REUSED`, 422 `CAMPAIGN_INACTIVE` |

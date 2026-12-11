@@ -84,6 +84,7 @@ docker compose up --build
 - Biến môi trường có giá trị dev mặc định trong `docker-compose.yml`. Muốn đổi thì
   `cp .env.example .env` rồi sửa; giá trị trong `.env` được ưu tiên.
 - Mở `http://localhost:8080/api/health/account` để kiểm tra.
+- Mã xác minh email (và SMS giả lập) hiện trong hộp thư thử nghiệm: `http://127.0.0.1:8025`.
 
 ## Tài liệu thiết kế
 

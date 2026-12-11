@@ -104,7 +104,9 @@ Mỗi bước nên có:
     dạng `${BIEN:-mac_dinh}`. Thêm biến mới cho service nào thì khai báo ở đúng service đó.
   - [x] Gộp biến thể email + chặn tempmail (`src/auth/email-rules.ts`, danh sách CC0 10.520 domain
     trong `data/`). DB cũ cần chạy `prisma/backfill-email-canonical.sql` một lần (đã chạy trên máy này).
-  - [ ] Mailpit + xác minh email.
+  - [x] Mailpit + xác minh email (`src/auth/email-verification.service.ts`, `src/mail/`, `src/common/verification-code.ts`).
+    Mã 6 số, chỉ lưu SHA-256, hạn 10 phút, sai 5 lần phải xin mã mới, xin lại sau 60 giây. Claim chặn 403 khi chưa xác minh.
+    Gửi mail lỗi không làm hỏng đăng ký (timeout 3 giây, ghi log). Xem thư: http://127.0.0.1:8025.
   - [ ] NGINX giới hạn tốc độ `/api/auth/register`.
   - Còn tạm: S1 vẫn ghi outbox `trial.claim_audit.v1`; B2 thay bằng `trial.activated.v1`/`trial.rejected.v1`.
   - Email chuẩn hóa + chặn tempmail; Mailpit + xác minh email; NGINX giới hạn tốc độ `/api/auth/`.

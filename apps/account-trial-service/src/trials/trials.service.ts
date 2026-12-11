@@ -1,6 +1,7 @@
 import {
   BadRequestException,
   ConflictException,
+  ForbiddenException,
   Injectable,
   Logger,
   UnprocessableEntityException,
@@ -81,6 +82,19 @@ export class TrialsService {
       throw new BadRequestException({
         code: 'IDEMPOTENCY_KEY_INVALID',
         message: 'Idempotency-Key quá dài (tối đa 128 ký tự)',
+      });
+    }
+
+    // Lớp rào 1: chỉ hộp thư thật, đã xác minh, mới được xin trial.
+    const account = await this.prisma.account.findUnique({
+      where: { userId },
+      select: { emailVerified: true },
+    });
+
+    if (!account?.emailVerified) {
+      throw new ForbiddenException({
+        code: 'EMAIL_NOT_VERIFIED',
+        message: 'Hãy xác minh email trước khi nhận dùng thử',
       });
     }
 

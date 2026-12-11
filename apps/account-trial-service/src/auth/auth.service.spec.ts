@@ -26,6 +26,10 @@ function createPrismaMock() {
   };
 }
 
+function createVerificationMock() {
+  return { issue: vi.fn().mockResolvedValue(undefined) };
+}
+
 function createJwtMock() {
   return {
     signAsync: vi.fn().mockResolvedValue('signed.jwt.token'),
@@ -50,6 +54,7 @@ describe('AuthService', () => {
     const service = new AuthService(
       prisma as unknown as PrismaService,
       createJwtMock() as never,
+      createVerificationMock() as never,
     );
     const result = await service.register({
       email: '  Alice@Example.COM ',
@@ -88,6 +93,7 @@ describe('AuthService', () => {
     await new AuthService(
       prisma as unknown as PrismaService,
       createJwtMock() as never,
+      createVerificationMock() as never,
     ).register({ email: 'Nguyen.Van.A+1@gmail.com', password: 'mat-khau-123' });
 
     expect(captured?.data.emailNormalized).toBe('nguyen.van.a+1@gmail.com');
@@ -100,6 +106,7 @@ describe('AuthService', () => {
     const service = new AuthService(
       prisma as unknown as PrismaService,
       createJwtMock() as never,
+      createVerificationMock() as never,
     );
 
     await expect(
@@ -111,6 +118,45 @@ describe('AuthService', () => {
       service.register({ email: 'an@mailinator.com', password: 'mat-khau-123' }),
     ).rejects.toBeInstanceOf(UnprocessableEntityException);
     expect(prisma.account.create).not.toHaveBeenCalled();
+  });
+
+  it('đăng ký xong gửi mã xác minh tới email người dùng gõ', async () => {
+    const prisma = createPrismaMock();
+    const verification = createVerificationMock();
+    prisma.account.create.mockResolvedValue({
+      userId: 'user-1',
+      emailNormalized: 'an.b+1@gmail.com',
+      role: 'USER',
+      createdAt: new Date('2026-01-01T00:00:00Z'),
+    });
+
+    await new AuthService(
+      prisma as unknown as PrismaService,
+      createJwtMock() as never,
+      verification as never,
+    ).register({ email: 'An.B+1@gmail.com', password: 'mat-khau-123' });
+
+    expect(verification.issue).toHaveBeenCalledWith('user-1', 'an.b+1@gmail.com');
+  });
+
+  it('gửi mail lỗi: tài khoản vẫn được tạo, người dùng xin lại mã sau', async () => {
+    const prisma = createPrismaMock();
+    const verification = createVerificationMock();
+    verification.issue.mockRejectedValue(new Error('Mailpit không trả lời'));
+    prisma.account.create.mockResolvedValue({
+      userId: 'user-1',
+      emailNormalized: 'an@example.com',
+      role: 'USER',
+      createdAt: new Date('2026-01-01T00:00:00Z'),
+    });
+
+    await expect(
+      new AuthService(
+        prisma as unknown as PrismaService,
+        createJwtMock() as never,
+        verification as never,
+      ).register({ email: 'an@example.com', password: 'mat-khau-123' }),
+    ).resolves.toMatchObject({ userId: 'user-1' });
   });
 
   it('trả 409 EMAIL_ALREADY_EXISTS khi unique constraint bị vi phạm', async () => {
@@ -125,6 +171,7 @@ describe('AuthService', () => {
     const service = new AuthService(
       prisma as unknown as PrismaService,
       createJwtMock() as never,
+      createVerificationMock() as never,
     );
 
     await expect(
@@ -146,6 +193,7 @@ describe('AuthService', () => {
     const service = new AuthService(
       prisma as unknown as PrismaService,
       jwt as never,
+      createVerificationMock() as never,
     );
     const result = await service.login({
       email: 'Alice+abc@Example.com',
@@ -178,6 +226,7 @@ describe('AuthService', () => {
     const service = new AuthService(
       prisma as unknown as PrismaService,
       createJwtMock() as never,
+      createVerificationMock() as never,
     );
 
     await expect(
@@ -192,6 +241,7 @@ describe('AuthService', () => {
     const service = new AuthService(
       prisma as unknown as PrismaService,
       createJwtMock() as never,
+      createVerificationMock() as never,
     );
 
     await expect(

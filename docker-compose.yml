@@ -54,6 +54,14 @@ services:
       start_period: 20s
     restart: unless-stopped
 
+  # Hộp thư thử nghiệm: nhận mọi thư S1 gửi (mã xác minh email, SMS giả lập), không gửi ra Internet.
+  # Xem thư tại http://127.0.0.1:8025 (chỉ mở trên máy này).
+  mailpit:
+    image: axllent/mailpit:v1.34.1
+    ports:
+      - "127.0.0.1:8025:8025"
+    restart: unless-stopped
+
   # Mỗi service chỉ nhận đúng biến nó dùng (S2/S3 không cầm chuỗi kết nối DB của S1).
   # ${BIEN:-mac_dinh}: lấy từ .env nếu có, không thì dùng giá trị dev mặc định,
   # nhờ vậy `docker compose up` chạy được ngay cả khi chưa tạo .env.
@@ -66,9 +74,14 @@ services:
       INTERNAL_SERVICE_TOKEN: ${INTERNAL_SERVICE_TOKEN:-local_dev_internal_token}
       RISK_SERVICE_URL: ${RISK_SERVICE_URL:-http://graph-risk:3002}
       RISK_HTTP_TIMEOUT_MS: ${RISK_HTTP_TIMEOUT_MS:-2000}
+      SMTP_HOST: ${SMTP_HOST:-mailpit}
+      SMTP_PORT: ${SMTP_PORT:-1025}
+      MAIL_FROM: ${MAIL_FROM:-no-reply@trial.local}
     depends_on:
       postgres:
         condition: service_healthy
+      mailpit:
+        condition: service_started
       rabbitmq:
         condition: service_healthy
     restart: unless-stopped

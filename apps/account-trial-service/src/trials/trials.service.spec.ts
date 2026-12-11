@@ -53,6 +53,9 @@ function createPrismaMock() {
   };
 
   return {
+    account: {
+      findUnique: vi.fn().mockResolvedValue({ emailVerified: true }),
+    },
     trialCampaign: {
       findMany: vi.fn(),
       findUnique: vi.fn(),
@@ -439,6 +442,23 @@ describe('TrialsService', () => {
       ).rejects.toMatchObject({
         response: { code: 'IDEMPOTENCY_KEY_REUSED' },
       });
+    });
+
+    it('trả 403 EMAIL_NOT_VERIFIED khi chưa xác minh email, không tạo claim', async () => {
+      const prisma = createPrismaMock();
+      prisma.account.findUnique.mockResolvedValue({ emailVerified: false });
+
+      await expect(
+        createService(prisma, createRiskMock()).createClaim(
+          'user-1',
+          { campaignId: CAMPAIGN_ID },
+          'key-1',
+        ),
+      ).rejects.toMatchObject({
+        status: 403,
+        response: { code: 'EMAIL_NOT_VERIFIED' },
+      });
+      expect(prisma.$transaction).not.toHaveBeenCalled();
     });
 
     it('trả 409 TRIAL_ALREADY_CLAIMED khi campaign đã được claim bằng key khác', async () => {
