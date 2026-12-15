@@ -1,0 +1,90 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("CASE_DATABASE_URL")
+}
+
+enum CaseType {
+  AUTO_REJECT
+  PHONE_VERIFICATION_FAILED
+  PHONE_VERIFIED
+}
+
+enum Severity {
+  P1
+  P2
+  P3
+}
+
+enum EnrichmentStatus {
+  PENDING
+  DONE
+}
+
+enum CaseStatus {
+  OPEN
+  CLOSED
+}
+
+enum Conclusion {
+  CONFIRMED_FRAUD
+  FALSE_POSITIVE
+}
+
+enum CaseEventType {
+  CASE_CREATED
+  CASE_ENRICHED
+  CASE_CLOSED
+}
+
+// Một hồ sơ cho mỗi claim đáng chú ý (claim_id unique: event trùng không tạo hồ sơ thứ hai).
+model FraudCase {
+  caseId             String           @id @default(uuid()) @map("case_id") @db.Uuid
+  claimId            String           @unique @map("claim_id")
+  userId             String           @map("user_id")
+  campaignId         String           @map("campaign_id")
+  caseType           CaseType         @map("case_type")
+  riskLevel          String?          @map("risk_level")
+  reasonsJson        Json             @default("[]") @map("reasons_json")
+  severity           Severity
+  relatedUserIds     Json             @default("[]") @map("related_user_ids")
+  enrichmentStatus   EnrichmentStatus @default(PENDING) @map("enrichment_status")
+  enrichmentAttempts Int              @default(0) @map("enrichment_attempts")
+  nextEnrichmentAt   DateTime?        @map("next_enrichment_at") @db.Timestamptz(6)
+  lastError          String?          @map("last_error")
+  status             CaseStatus       @default(OPEN)
+  conclusion         Conclusion?
+  conclusionNote     String?          @map("conclusion_note")
+  closedAt           DateTime?        @map("closed_at") @db.Timestamptz(6)
+  createdAt          DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
+  events             CaseEvent[]
+
+  @@index([userId])
+  @@index([enrichmentStatus, nextEnrichmentAt])
+  @@index([severity, createdAt])
+  @@map("fraud_cases")
+}
+
+// Lịch sử hồ sơ: chỉ ghi thêm, không sửa/xóa.
+model CaseEvent {
+  id          String        @id @default(uuid()) @db.Uuid
+  caseId      String        @map("case_id") @db.Uuid
+  eventType   CaseEventType @map("event_type")
+  payloadJson Json          @default("{}") @map("payload_json")
+  createdAt   DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
+  fraudCase   FraudCase     @relation(fields: [caseId], references: [caseId], onDelete: Restrict)
+
+  @@index([caseId, createdAt])
+  @@map("case_events")
+}
+
+// Inbox chống xử lý trùng: RabbitMQ giao at-least-once nên cùng eventId có thể đến hai lần.
+model InboxEvent {
+  eventId     String   @id @map("event_id")
+  processedAt DateTime @default(now()) @map("processed_at") @db.Timestamptz(6)
+
+  @@map("s3_inbox")
+}
