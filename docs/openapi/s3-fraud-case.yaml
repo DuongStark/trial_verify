@@ -1,0 +1,575 @@
+openapi: 3.0.0
+paths:
+  /health:
+    get:
+      operationId: HealthController_getHealth
+      parameters: []
+      responses:
+        '200':
+          description: ''
+      tags:
+        - Health
+  /api/cases:
+    get:
+      operationId: CasesController_listCases
+      parameters:
+        - name: offset
+          required: false
+          in: query
+          schema:
+            example: 0
+        - name: limit
+          required: false
+          in: query
+          schema:
+            example: 50
+        - name: status
+          required: false
+          in: query
+          schema:
+            enum:
+              - OPEN
+              - CLOSED
+            type: string
+        - name: type
+          required: false
+          in: query
+          schema:
+            enum:
+              - AUTO_REJECT
+              - PHONE_VERIFICATION_FAILED
+              - PHONE_VERIFIED
+            type: string
+        - name: severity
+          required: false
+          in: query
+          schema:
+            enum:
+              - P1
+              - P2
+              - P3
+            type: string
+      responses:
+        '200':
+          description: ''
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CaseListResponse'
+        '401':
+          description: Thiếu hoặc sai token
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: NOT_ADMIN
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: INVALID_FILTER
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      security:
+        - bearer: []
+      tags:
+        - cases
+  /api/cases/{id}:
+    get:
+      operationId: CasesController_getCase
+      parameters:
+        - name: id
+          required: true
+          in: path
+          schema:
+            type: string
+      responses:
+        '200':
+          description: ''
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CaseResponse'
+        '401':
+          description: Thiếu hoặc sai token
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: NOT_ADMIN
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: CASE_NOT_FOUND
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      security:
+        - bearer: []
+      tags:
+        - cases
+  /api/cases/{id}/events:
+    get:
+      operationId: CasesController_listEvents
+      parameters:
+        - name: id
+          required: true
+          in: path
+          schema:
+            type: string
+      responses:
+        '200':
+          description: ''
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/CaseEventResponse'
+        '401':
+          description: Thiếu hoặc sai token
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: NOT_ADMIN
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: CASE_NOT_FOUND
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      security:
+        - bearer: []
+      tags:
+        - cases
+  /api/cases/{id}/related:
+    get:
+      operationId: CasesController_listRelated
+      parameters:
+        - name: id
+          required: true
+          in: path
+          schema:
+            type: string
+      responses:
+        '200':
+          description: ''
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RelatedCasesResponse'
+        '401':
+          description: Thiếu hoặc sai token
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: NOT_ADMIN
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: CASE_NOT_FOUND
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      security:
+        - bearer: []
+      tags:
+        - cases
+  /api/cases/{id}/graph:
+    get:
+      operationId: CasesController_getGraph
+      parameters:
+        - name: id
+          required: true
+          in: path
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Body nguyên văn từ S2
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GraphResponse'
+        '401':
+          description: Thiếu hoặc sai token
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: NOT_ADMIN
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: CASE_NOT_FOUND hoặc USER_NOT_IN_GRAPH
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: RISK_SERVICE_UNAVAILABLE
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '504':
+          description: RISK_SERVICE_TIMEOUT
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      security:
+        - bearer: []
+      tags:
+        - cases
+  /api/cases/{id}/conclusion:
+    post:
+      operationId: CasesController_concludeCase
+      parameters:
+        - name: id
+          required: true
+          in: path
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ConcludeCaseDto'
+      responses:
+        '200':
+          description: ''
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CaseResponse'
+        '400':
+          description: VALIDATION_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Thiếu hoặc sai token
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: NOT_ADMIN
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: CASE_NOT_FOUND
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: CASE_NOT_READY hoặc CASE_ALREADY_CLOSED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      security:
+        - bearer: []
+      tags:
+        - cases
+  /api/dashboard/overview:
+    get:
+      operationId: DashboardController_getOverview
+      parameters: []
+      responses:
+        '200':
+          description: ''
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DashboardResponse'
+        '401':
+          description: Thiếu hoặc sai token
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: NOT_ADMIN
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      security:
+        - bearer: []
+      tags:
+        - dashboard
+info:
+  title: S3 Fraud Case
+  description: Hồ sơ gian lận, hồ sơ liên quan, mức ưu tiên, dashboard (chỉ ADMIN)
+  version: '1.0'
+  contact: {}
+tags: []
+servers: []
+components:
+  securitySchemes:
+    bearer:
+      scheme: bearer
+      bearerFormat: JWT
+      type: http
+  schemas:
+    ErrorResponse:
+      type: object
+      properties:
+        code:
+          type: string
+          example: CASE_NOT_FOUND
+        message:
+          type: string
+          example: Không tìm thấy hồ sơ
+      required:
+        - code
+        - message
+    CaseResponse:
+      type: object
+      properties:
+        caseId:
+          type: string
+          format: uuid
+        claimId:
+          type: string
+        userId:
+          type: string
+        campaignId:
+          type: string
+          example: PREMIUM_7_DAYS
+        caseType:
+          type: string
+          enum:
+            - AUTO_REJECT
+            - PHONE_VERIFICATION_FAILED
+            - PHONE_VERIFIED
+        riskLevel:
+          type: object
+          example: HIGH
+          nullable: true
+        reasons:
+          example:
+            - DEVICE_ALREADY_USED_FOR_TRIAL
+          type: array
+          items:
+            type: string
+        severity:
+          type: string
+          enum:
+            - P1
+            - P2
+            - P3
+        relatedUserIds:
+          type: array
+          items:
+            type: string
+        enrichmentStatus:
+          type: string
+          enum:
+            - PENDING
+            - DONE
+        enrichmentAttempts:
+          type: number
+        nextEnrichmentAt:
+          type: object
+          nullable: true
+        lastError:
+          type: object
+          nullable: true
+        status:
+          type: string
+          enum:
+            - OPEN
+            - CLOSED
+        conclusion:
+          type: string
+          enum:
+            - CONFIRMED_FRAUD
+            - FALSE_POSITIVE
+          nullable: true
+        conclusionNote:
+          type: object
+          nullable: true
+        closedAt:
+          type: object
+          nullable: true
+        createdAt:
+          format: date-time
+          type: string
+      required:
+        - caseId
+        - claimId
+        - userId
+        - campaignId
+        - caseType
+        - reasons
+        - severity
+        - relatedUserIds
+        - enrichmentStatus
+        - enrichmentAttempts
+        - status
+        - createdAt
+    CaseListResponse:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/CaseResponse'
+        total:
+          type: number
+        limit:
+          type: number
+          example: 50
+        offset:
+          type: number
+          example: 0
+      required:
+        - items
+        - total
+        - limit
+        - offset
+    CaseEventResponse:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        caseId:
+          type: string
+          format: uuid
+        eventType:
+          type: string
+          enum:
+            - CASE_CREATED
+            - CASE_ENRICHED
+            - CASE_CLOSED
+        payload:
+          type: object
+          additionalProperties: true
+        createdAt:
+          format: date-time
+          type: string
+      required:
+        - id
+        - caseId
+        - eventType
+        - payload
+        - createdAt
+    RelatedCasesResponse:
+      type: object
+      properties:
+        caseId:
+          type: string
+          format: uuid
+        relatedUserIds:
+          type: array
+          items:
+            type: string
+        relatedCases:
+          type: array
+          items:
+            $ref: '#/components/schemas/CaseResponse'
+      required:
+        - caseId
+        - relatedUserIds
+        - relatedCases
+    GraphResponse:
+      type: object
+      properties:
+        nodes:
+          type: array
+          items:
+            type: object
+        edges:
+          type: array
+          items:
+            type: object
+      required:
+        - nodes
+        - edges
+    ConcludeCaseDto:
+      type: object
+      properties:
+        conclusion:
+          type: string
+          enum:
+            - CONFIRMED_FRAUD
+            - FALSE_POSITIVE
+          description: CONFIRMED_FRAUD = đúng là gian lận, FALSE_POSITIVE = từ chối oan
+        note:
+          type: string
+          maxLength: 1000
+          example: Cùng máy với 3 tài khoản khác
+      required:
+        - conclusion
+    DashboardResponse:
+      type: object
+      properties:
+        totalCases:
+          type: number
+        byType:
+          type: object
+          example:
+            AUTO_REJECT: 3
+            PHONE_VERIFICATION_FAILED: 1
+            PHONE_VERIFIED: 2
+        bySeverity:
+          type: object
+          example:
+            P1: 3
+            P2: 1
+            P3: 2
+        byStatus:
+          type: object
+          example:
+            OPEN: 4
+            CLOSED: 2
+        pendingEnrichment:
+          type: number
+        concluded:
+          type: object
+          example:
+            confirmedFraud: 1
+            falsePositive: 1
+        falsePositiveRate:
+          type: number
+          example: 0.5
+          description: falsePositive / số hồ sơ đã kết luận
+      required:
+        - totalCases
+        - byType
+        - bySeverity
+        - byStatus
+        - pendingEnrichment
+        - concluded
+        - falsePositiveRate

@@ -1,0 +1,290 @@
+openapi: 3.0.0
+paths:
+  /health:
+    get:
+      operationId: HealthController_getHealth
+      parameters: []
+      responses:
+        '200':
+          description: ''
+      tags:
+        - Health
+  /api/auth/register:
+    post:
+      operationId: AuthController_register
+      parameters: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RegisterDto'
+      responses:
+        '409':
+          description: EMAIL_ALREADY_EXISTS
+        '422':
+          description: DISPOSABLE_EMAIL_NOT_ALLOWED
+        '429':
+          description: NGINX giới hạn tốc độ
+      tags:
+        - auth
+  /api/auth/login:
+    post:
+      operationId: AuthController_login
+      parameters: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginDto'
+      responses:
+        '401':
+          description: INVALID_CREDENTIALS
+      tags:
+        - auth
+  /api/auth/email/verify:
+    post:
+      operationId: AuthController_verifyEmail
+      parameters: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/VerifyEmailDto'
+      responses:
+        '409':
+          description: EMAIL_ALREADY_VERIFIED
+        '422':
+          description: INVALID_CODE | CODE_EXPIRED | TOO_MANY_ATTEMPTS
+      security:
+        - bearer: []
+      tags:
+        - auth
+  /api/auth/email/resend:
+    post:
+      operationId: AuthController_resendEmailCode
+      parameters: []
+      responses:
+        '429':
+          description: RESEND_TOO_SOON
+      security:
+        - bearer: []
+      tags:
+        - auth
+  /api/users/me:
+    get:
+      operationId: UsersController_getMe
+      parameters: []
+      responses:
+        '200':
+          description: ''
+      security:
+        - bearer: []
+      tags:
+        - users
+  /api/trials/campaigns:
+    get:
+      operationId: TrialsController_listCampaigns
+      parameters: []
+      responses:
+        '200':
+          description: ''
+        '401':
+          description: Thiếu hoặc sai access token
+      security:
+        - bearer: []
+      tags:
+        - trials
+  /api/trials/claims:
+    post:
+      operationId: TrialsController_createClaim
+      parameters:
+        - name: Idempotency-Key
+          required: true
+          in: header
+          schema:
+            type: string
+        - name: x-real-ip
+          required: true
+          in: header
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateClaimDto'
+      responses:
+        '202':
+          description: Trạng thái hiện tại của claim (có thể còn PENDING_RISK_CHECK)
+        '401':
+          description: Thiếu hoặc sai access token
+        '403':
+          description: EMAIL_NOT_VERIFIED
+        '409':
+          description: TRIAL_ALREADY_CLAIMED | IDEMPOTENCY_KEY_REUSED
+        '422':
+          description: CAMPAIGN_INACTIVE
+      security:
+        - bearer: []
+      tags:
+        - trials
+    get:
+      operationId: TrialsController_listClaims
+      parameters: []
+      responses:
+        '200':
+          description: ''
+        '401':
+          description: Thiếu hoặc sai access token
+      security:
+        - bearer: []
+      tags:
+        - trials
+  /api/trials/claims/{id}:
+    get:
+      operationId: TrialsController_getClaim
+      parameters:
+        - name: id
+          required: true
+          in: path
+          schema:
+            type: string
+      responses:
+        '401':
+          description: Thiếu hoặc sai access token
+        '404':
+          description: CLAIM_NOT_FOUND
+      security:
+        - bearer: []
+      tags:
+        - trials
+  /api/trials/claims/{id}/phone:
+    post:
+      operationId: TrialsController_requestPhoneCode
+      parameters:
+        - name: id
+          required: true
+          in: path
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RequestPhoneCodeDto'
+      responses:
+        '401':
+          description: Thiếu hoặc sai access token
+        '409':
+          description: CLAIM_NOT_AWAITING_VERIFICATION | PHONE_ALREADY_USED
+        '429':
+          description: RESEND_TOO_SOON
+      security:
+        - bearer: []
+      tags:
+        - trials
+  /api/trials/claims/{id}/phone/verify:
+    post:
+      operationId: TrialsController_verifyPhoneCode
+      parameters:
+        - name: id
+          required: true
+          in: path
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/VerifyPhoneCodeDto'
+      responses:
+        '401':
+          description: Thiếu hoặc sai access token
+        '409':
+          description: CLAIM_NOT_AWAITING_VERIFICATION | PHONE_ALREADY_USED
+        '422':
+          description: INVALID_CODE | CODE_EXPIRED | TOO_MANY_ATTEMPTS
+      security:
+        - bearer: []
+      tags:
+        - trials
+info:
+  title: S1 Account & Trial
+  description: Tài khoản, xác minh email/điện thoại, claim trial
+  version: '1.0'
+  contact: {}
+tags: []
+servers: []
+components:
+  securitySchemes:
+    bearer:
+      scheme: bearer
+      bearerFormat: JWT
+      type: http
+  schemas:
+    RegisterDto:
+      type: object
+      properties:
+        email:
+          type: string
+          example: an.nguyen@gmail.com
+        password:
+          type: string
+          example: Matkhau@123
+      required:
+        - email
+        - password
+    LoginDto:
+      type: object
+      properties:
+        email:
+          type: string
+          example: an.nguyen@gmail.com
+        password:
+          type: string
+          example: Matkhau@123
+      required:
+        - email
+        - password
+    VerifyEmailDto:
+      type: object
+      properties:
+        code:
+          type: string
+          example: '123456'
+      required:
+        - code
+    CreateClaimDto:
+      type: object
+      properties:
+        campaignId:
+          type: string
+          example: PREMIUM_7_DAYS
+        visitorId:
+          type: string
+          example: a1b2c3d4e5f6
+          description: visitorId từ FingerprintJS
+      required:
+        - campaignId
+    RequestPhoneCodeDto:
+      type: object
+      properties:
+        phoneNumber:
+          type: string
+          example: '0912345678'
+      required:
+        - phoneNumber
+    VerifyPhoneCodeDto:
+      type: object
+      properties:
+        code:
+          type: string
+          example: '123456'
+      required:
+        - code

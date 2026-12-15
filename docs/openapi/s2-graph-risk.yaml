@@ -1,0 +1,235 @@
+openapi: 3.0.0
+paths:
+  /health:
+    get:
+      operationId: HealthController_getHealth
+      parameters: []
+      responses:
+        '200':
+          description: ''
+      tags:
+        - Health
+  /internal/risk/assessments:
+    post:
+      operationId: RiskController_assess
+      parameters: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateAssessmentDto'
+      responses:
+        '201':
+          description: ''
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AssessmentResponseDto'
+        '400':
+          description: VALIDATION_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponseDto'
+        '401':
+          description: INVALID_INTERNAL_TOKEN
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponseDto'
+        '409':
+          description: ASSESSMENT_CONFLICT
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponseDto'
+      security:
+        - internal-token: []
+      summary: S1 gọi để chấm rủi ro một claim (idempotent theo claimId)
+      tags:
+        - internal-risk
+  /api/risk/assessments/{claimId}:
+    get:
+      operationId: RiskAdminController_getAssessment
+      parameters:
+        - name: claimId
+          required: true
+          in: path
+          schema:
+            type: string
+      responses:
+        '200':
+          description: ''
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AssessmentResponseDto'
+        '401':
+          description: AUTH_TOKEN_MISSING / AUTH_TOKEN_INVALID
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponseDto'
+        '403':
+          description: NOT_ADMIN
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponseDto'
+        '404':
+          description: ASSESSMENT_NOT_FOUND
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponseDto'
+      security:
+        - bearer: []
+      summary: Admin xem kết quả chấm của một claim
+      tags:
+        - risk
+  /internal/graph/users/{userId}/neighbors:
+    get:
+      operationId: GraphController_getNeighbors
+      parameters:
+        - name: userId
+          required: true
+          in: path
+          schema:
+            type: string
+      responses:
+        '200':
+          description: '{ userId, neighbors: [{ userId, sharedDevices, sharedIps }] }'
+        '401':
+          description: INVALID_INTERNAL_TOKEN
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponseDto'
+      security:
+        - internal-token: []
+      summary: 'S3 gọi: tài khoản dùng chung thiết bị/IP (tối đa 50)'
+      tags:
+        - internal-graph
+  /internal/graph/users/{userId}/graph:
+    get:
+      operationId: GraphController_getGraph
+      parameters:
+        - name: userId
+          required: true
+          in: path
+          schema:
+            type: string
+      responses:
+        '200':
+          description: '{ nodes: [{ id, type, label }], edges: [{ source, target, type }] }'
+        '401':
+          description: INVALID_INTERNAL_TOKEN
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponseDto'
+        '404':
+          description: USER_NOT_IN_GRAPH
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponseDto'
+      security:
+        - internal-token: []
+      summary: 'S3 gọi: đồ thị 1 bước quanh user (tối đa 100 node)'
+      tags:
+        - internal-graph
+info:
+  title: S2 Graph & Risk
+  description: Chấm rủi ro claim trial và truy vấn đồ thị user–thiết bị–IP
+  version: '1.0'
+  contact: {}
+tags: []
+servers: []
+components:
+  securitySchemes:
+    bearer:
+      scheme: bearer
+      bearerFormat: JWT
+      type: http
+    internal-token:
+      type: apiKey
+      in: header
+      name: X-Internal-Token
+  schemas:
+    CreateAssessmentDto:
+      type: object
+      properties:
+        claimId:
+          type: string
+          example: 6f1c2c1e-0000-4000-8000-000000000001
+        userId:
+          type: string
+          example: 0b7e2d4a-0000-4000-8000-000000000002
+        campaignId:
+          type: string
+          example: PREMIUM_7_DAYS
+        visitorId:
+          type: string
+          nullable: true
+          example: a1b2c3d4e5
+        ip:
+          type: string
+          example: 203.0.113.7
+      required:
+        - claimId
+        - userId
+        - campaignId
+    AssessmentResponseDto:
+      type: object
+      properties:
+        assessmentId:
+          type: string
+        claimId:
+          type: string
+        userId:
+          type: string
+        campaignId:
+          type: string
+        level:
+          type: string
+          enum:
+            - LOW
+            - MEDIUM
+            - HIGH
+        decision:
+          type: string
+          enum:
+            - ALLOW
+            - VERIFY
+            - REJECT
+        reasons:
+          example:
+            - DEVICE_SHARED
+          type: array
+          items:
+            type: string
+        evaluatedAt:
+          type: string
+          example: '2026-12-12T10:00:00.000Z'
+      required:
+        - assessmentId
+        - claimId
+        - userId
+        - campaignId
+        - level
+        - decision
+        - reasons
+        - evaluatedAt
+    ErrorResponseDto:
+      type: object
+      properties:
+        code:
+          type: string
+          example: ASSESSMENT_CONFLICT
+        message:
+          type: string
+      required:
+        - code
+        - message
