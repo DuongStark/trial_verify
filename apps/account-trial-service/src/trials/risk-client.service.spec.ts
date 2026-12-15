@@ -1,4 +1,8 @@
-import { RiskClient, RiskAssessmentResponse } from './risk-client.service.js';
+import {
+  RiskClient,
+  RiskAssessmentResponse,
+  RiskRequestRejectedError,
+} from './risk-client.service.js';
 
 const ASSESSMENT: RiskAssessmentResponse = {
   assessmentId: 'assessment-1',
@@ -13,6 +17,8 @@ const INPUT = {
   claimId: 'claim-1',
   userId: 'user-1',
   campaignId: 'PREMIUM_7_DAYS',
+  visitorId: 'visitor-1',
+  ip: '10.0.0.1',
 };
 
 describe('RiskClient', () => {
@@ -60,6 +66,31 @@ describe('RiskClient', () => {
     );
 
     await expect(new RiskClient().assess(INPUT)).rejects.toThrow('HTTP 503');
+  });
+
+  it('S2 trả 4xx: ném RiskRequestRejectedError và không làm ngắt cầu dao', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue({ ok: false, status: 409 }),
+    );
+    const client = new RiskClient();
+    for (let i = 0; i < 4; i++) {
+      await expect(client.assess(INPUT)).rejects.toBeInstanceOf(
+        RiskRequestRejectedError,
+      );
+    }
+    expect(client.breaker.getState()).toBe('CLOSED');
+  });
+
+  it('S2 lỗi 5xx 3 lần: cầu dao ngắt, lần sau không gọi fetch', async () => {
+    const fetchMock = vi.fn().mockResolvedValue({ ok: false, status: 503 });
+    vi.stubGlobal('fetch', fetchMock);
+    const client = new RiskClient();
+    for (let i = 0; i < 3; i++) {
+      await expect(client.assess(INPUT)).rejects.toThrow('HTTP 503');
+    }
+    await expect(client.assess(INPUT)).rejects.toThrow('OPEN');
+    expect(fetchMock).toHaveBeenCalledTimes(3);
   });
 
   it('ném lỗi khi thiếu internal token', async () => {
