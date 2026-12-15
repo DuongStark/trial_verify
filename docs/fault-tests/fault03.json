@@ -1,0 +1,43 @@
+{
+  "test": "FAULT-03 S2 treo (docker compose pause)",
+  "withoutBreaker": {
+    "circuitBreaker": false,
+    "claims": 8,
+    "latenciesMs": [
+      2053,
+      2025,
+      2032,
+      2039,
+      2042,
+      2050,
+      2025,
+      2021
+    ],
+    "min": 2021,
+    "avg": 2036,
+    "max": 2053,
+    "statuses": [
+      "PENDING_RISK_CHECK"
+    ]
+  },
+  "withBreaker": {
+    "circuitBreaker": true,
+    "claims": 8,
+    "latenciesMs": [
+      2044,
+      2020,
+      2020,
+      14,
+      14,
+      14,
+      12,
+      11
+    ],
+    "min": 11,
+    "avg": 769,
+    "max": 2044,
+    "statuses": [
+      "PENDING_RISK_CHECK"
+    ]
+  }
+}

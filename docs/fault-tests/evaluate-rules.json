@@ -1,0 +1,97 @@
+{
+  "campaignId": "EVAL_d13pcf",
+  "requests": 58,
+  "ipOnly": {
+    "fraudAttempts": 19,
+    "fraudGranted": 3,
+    "fraudBlocked": 16,
+    "legitUsers": 39,
+    "legitRejected": 16,
+    "legitAskedPhone": 0,
+    "legitAllowed": 23
+  },
+  "rules": {
+    "fraudAttempts": 19,
+    "fraudGranted": 0,
+    "fraudBlocked": 19,
+    "legitUsers": 39,
+    "legitRejected": 2,
+    "legitAskedPhone": 14,
+    "legitAllowed": 23
+  },
+  "byGroup": {
+    "1. Người bình thường": {
+      "total": 20,
+      "rules": {
+        "ALLOW": 20
+      },
+      "ipOnly": {
+        "ALLOW": 20
+      },
+      "reasons": {}
+    },
+    "2. Sinh viên chung wifi trường": {
+      "total": 15,
+      "rules": {
+        "ALLOW": 1,
+        "VERIFY": 14
+      },
+      "ipOnly": {
+        "ALLOW": 1,
+        "REJECT": 14
+      },
+      "reasons": {
+        "IP_RECENT_TRIAL": 9,
+        "CLAIM_BURST": 12
+      }
+    },
+    "3. Gia đình chung máy": {
+      "total": 3,
+      "rules": {
+        "ALLOW": 1,
+        "REJECT": 2
+      },
+      "ipOnly": {
+        "ALLOW": 1,
+        "REJECT": 2
+      },
+      "reasons": {
+        "DEVICE_ALREADY_USED_FOR_TRIAL": 2,
+        "DEVICE_SHARED": 2,
+        "IP_RECENT_TRIAL": 2
+      }
+    },
+    "4. Kẻ gian một máy nhiều tài khoản": {
+      "total": 10,
+      "rules": {
+        "ALLOW": 1,
+        "REJECT": 9
+      },
+      "ipOnly": {
+        "ALLOW": 3,
+        "REJECT": 7
+      },
+      "reasons": {
+        "DEVICE_ALREADY_USED_FOR_TRIAL": 9,
+        "DEVICE_SHARED": 2,
+        "DEVICE_MANY_ACCOUNTS": 7,
+        "IP_RECENT_TRIAL": 3,
+        "CLAIM_BURST": 1
+      }
+    },
+    "5. Bot gửi claim dồn dập": {
+      "total": 10,
+      "rules": {
+        "VERIFY": 10
+      },
+      "ipOnly": {
+        "ALLOW": 1,
+        "REJECT": 9
+      },
+      "reasons": {
+        "DEVICE_MISSING": 10,
+        "CLAIM_BURST": 7
+      }
+    }
+  }
+}

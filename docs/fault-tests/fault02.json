@@ -1,0 +1,11 @@
+{
+  "test": "FAULT-02 S3 sập + event trùng + message hỏng",
+  "firstClaimStatus": "VERIFY_REQUIRED",
+  "secondClaimStatus": "REJECTED",
+  "messagesQueuedWhileS3Down": 1,
+  "casesForRejectedClaimAfterS3Back": 1,
+  "messagesQueuedAfterS3Back": 0,
+  "casesAfterDuplicateEvent": 1,
+  "dlqBefore": 2,
+  "dlqAfterMalformedMessage": 3
+}

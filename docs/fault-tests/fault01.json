@@ -1,0 +1,25 @@
+{
+  "test": "FAULT-01 S2 sập rồi sống lại",
+  "withoutRetryWorker": {
+    "retryWorker": false,
+    "claims": 5,
+    "httpStatuses": [
+      202
+    ],
+    "pendingWhileS2Down": 5,
+    "activeWhileS2Down": 0,
+    "stillPendingAfter90s": 5,
+    "msUntilAllProcessedAfterS2Back": null
+  },
+  "withRetryWorker": {
+    "retryWorker": true,
+    "claims": 5,
+    "httpStatuses": [
+      202
+    ],
+    "pendingWhileS2Down": 5,
+    "activeWhileS2Down": 0,
+    "stillPendingAfter90s": 0,
+    "msUntilAllProcessedAfterS2Back": 27443
+  }
+}
