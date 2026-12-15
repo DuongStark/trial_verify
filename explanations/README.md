@@ -35,3 +35,4 @@ Ghi tên brand đã dùng ở cuối trang (footer) và trong bảng danh sách 
 | `s1-trials-claim.html` | `POST /api/trials/claims`: idempotency, transaction claim + outbox, lỗi 400/409/422 | Dropbox |
 | `s1-trials-risk-assessment.html` | Bản đồ toàn bộ file S1 + S2, S1 gọi S2, internal token, timeout, xử lý lỗi, so sánh HTTP vs RabbitMQ | IBM (Carbon) |
 | `brand-styles.md` | Danh sách 30 phong cách thương hiệu để chọn ngẫu nhiên | — |
+| [kich-ban-demo.md](kich-ban-demo.md) | Kịch bản demo 10 cảnh (≈ 15 phút): lời thoại, kết quả mong đợi, chuẩn bị, xử lý sự cố; chạy bằng `node scripts/demo.mjs` | Markdown |
