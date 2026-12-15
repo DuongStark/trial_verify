@@ -79,6 +79,11 @@ model TrialClaim {
   campaignId     String        @map("campaign_id")
   idempotencyKey String        @map("idempotency_key")
   status         ClaimStatus   @default(PENDING_RISK_CHECK)
+  // Giữ lại để retry worker gửi lại cho S2 đúng dữ liệu lần đầu.
+  visitorId      String?       @map("visitor_id")
+  clientIp       String?       @map("client_ip")
+  // Chỉ ghi khi xác minh số điện thoại thành công.
+  phoneNumber    String?       @map("phone_number")
   assessmentId   String?       @map("assessment_id")
   riskLevel      String?       @map("risk_level")
   decision       String?
@@ -94,6 +99,8 @@ model TrialClaim {
 
   @@unique([userId, campaignId])
   @@unique([userId, idempotencyKey])
+  // Mỗi số điện thoại chỉ nhận trial một lần cho mỗi campaign (BR-08).
+  @@unique([campaignId, phoneNumber])
   @@index([status, nextRetryAt])
   @@map("trial_claims")
 }
