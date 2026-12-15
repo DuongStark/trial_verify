@@ -58,7 +58,7 @@ Mỗi bước nên có:
 - Công nghệ: NestJS + TypeScript, PostgreSQL, Neo4j, RabbitMQ, NGINX, React, Mailpit.
 - **Auto 100%**, không admin duyệt trial.
 - **4 lớp rào**: email thật đã xác minh → một thiết bị một trial → số điện thoại cho ca nghi ngờ → không lộ lý do.
-- **Thiết kế chốt: `THIET_KE_CHOT.md`** (v5.1, đã rà với đề bài gốc `bai-tap-lon-yeu-cau-gui-sinh-vien_1.docx` ngày 11/12;
+- **Thiết kế chốt: `THIET_KE_CHOT.md`** (v5.2; mục 13 ghi các thay đổi khi code ngày 15/12; v5.1 đã rà với đề bài gốc `bai-tap-lon-yeu-cau-gui-sinh-vien_1.docx` ngày 11/12;
   mục 12 là bảng đối chiếu). Bản đọc hiểu đầy đủ: `explanations/bao-cao-tong-the-v5.html`. Bản v2/v4 và đặc tả S3 cũ nằm trong `docs/archive/`,
   chỉ để tham khảo.
 
@@ -107,10 +107,30 @@ Mỗi bước nên có:
   - [x] Mailpit + xác minh email (`src/auth/email-verification.service.ts`, `src/mail/`, `src/common/verification-code.ts`).
     Mã 6 số, chỉ lưu SHA-256, hạn 10 phút, sai 5 lần phải xin mã mới, xin lại sau 60 giây. Claim chặn 403 khi chưa xác minh.
     Gửi mail lỗi không làm hỏng đăng ký (timeout 3 giây, ghi log). Xem thư: http://127.0.0.1:8025.
-  - [ ] NGINX giới hạn tốc độ `/api/auth/register`.
-  - Còn tạm: S1 vẫn ghi outbox `trial.claim_audit.v1`; B2 thay bằng `trial.activated.v1`/`trial.rejected.v1`.
-  - Email chuẩn hóa + chặn tempmail; Mailpit + xác minh email; NGINX giới hạn tốc độ `/api/auth/`.
-  - Làm từng phần nhỏ, test sau mỗi phần.
+  - [x] NGINX giới hạn tốc độ `/api/auth/register` (dồn 20, sau đó 10/phút, trả 429 JSON).
+- **Đã xong toàn bộ backend (15/12, B2–B6, B8)**. Người dùng chọn "làm hết để bàn giao FE, học từng phần sau";
+  khi người dùng quay lại học thì giải thích lại từng phần theo mục 2–3, không cần code thêm.
+  - S1: claim gửi `visitorId` + IP (`X-Real-IP`); outbox `trial.activated.v1`/`trial.rejected.v1` cùng transaction;
+    `GET /api/trials/claims[/:id]` (ẩn lý do, EXPIRED tính lúc đọc); xác minh SĐT (`phone-verification.service.ts`);
+    circuit breaker tự viết (`src/common/circuit-breaker.ts`); retry worker (`claim-retry.worker.ts`);
+    outbox publisher có publisher confirm (`src/outbox/`); seed admin `admin@trial.local / Admin@123456`.
+  - S2: Neo4j + luật 4.2 (`risk-rules.ts` hàm thuần), neighbors/graph nội bộ, API admin, consumer `risk.trial-events`.
+  - S3: Prisma, consumer `case.trial-events` (binding `trial.#`, không phải `trial.*`), inbox, DLQ, enrichment worker,
+    mức ưu tiên, kết luận, dashboard, graph 503/504.
+  - Swagger cả 3 service (`/docs-yaml`), xuất ra `docs/openapi/` bằng `scripts/export-openapi.sh`.
+  - Postman `docs/postman/` (30 request); CI `.github/workflows/ci.yml`.
+  - Script: `scripts/fault-tests.mjs` (kết quả `docs/fault-tests/`), `scripts/evaluate-rules.mjs`,
+    `scripts/demo.mjs` (kịch bản `explanations/kich-ban-demo.md`), `scripts/reset-demo.sh` (xóa dữ liệu, hỏi y/N).
+  - Bàn giao FE: `docs/ban-giao-fe.md`.
+- **Còn lại:** B7 React (người làm FE), container `web` + `location /` ở gateway, B9 báo cáo + slide.
+- Lưu ý: S1 chạy `prisma db push` không `--accept-data-loss`; thêm ràng buộc unique mới thì phải tự push một lần
+  từ host (`ACCOUNT_DATABASE_URL=...@127.0.0.1:5432/... npx prisma db push --accept-data-loss`) sau khi kiểm tra an toàn.
+
+## 6b. Lệnh kiểm tra
+
+- Mỗi service: `npm test`, `npm run lint`, `npm run build` (S1, S3 cần `npx prisma generate` trước).
+- Toàn hệ thống: `docker compose up -d --build` → `bash scripts/reset-demo.sh` → `node scripts/demo.mjs --auto` (mọi dòng ✔).
+- Sau khi chạy demo/fault test chờ ~2 phút mới đăng ký tiếp được (rate limit).
 
 ## 7. Quy ước kỹ thuật
 
