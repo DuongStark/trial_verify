@@ -1,40 +1,75 @@
-import { Injectable } from '@nestjs/common';
-import { createHash } from 'node:crypto';
+import {
+  ConflictException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
+import { hashFingerprint } from '../common/fingerprint-hash.js';
+import { isConstraintError } from '../neo4j/neo4j.service.js';
 import { CreateAssessmentDto } from './dto/create-assessment.dto.js';
+import { RiskRepository, StoredAssessment } from './risk.repository.js';
 
-export interface AssessmentResult {
-  assessmentId: string;
-  claimId: string;
-  userId: string;
-  campaignId: string;
-  level: 'LOW' | 'MEDIUM' | 'HIGH';
-  decision: 'ALLOW' | 'VERIFY' | 'REJECT';
-  reasons: string[];
-  ruleVersion: string;
-  evaluatedAt: string;
-}
+export type AssessmentResult = StoredAssessment;
 
 @Injectable()
 export class RiskService {
-  // Bản tạm: chưa dùng Neo4j hay bộ luật.
-  // Luôn ALLOW để nối được luồng S1 → S2. Bước B4 sẽ thay bằng bộ luật thật.
-  assess(dto: CreateAssessmentDto): AssessmentResult {
-    // Cùng claim luôn cho cùng assessmentId,
-    // nhờ vậy S2 idempotent mà chưa cần lưu trữ.
-    const assessmentId = createHash('sha256')
-      .update(dto.claimId)
-      .digest('hex');
+  constructor(private readonly repository: RiskRepository) {}
 
-    return {
-      assessmentId,
-      claimId: dto.claimId,
-      userId: dto.userId,
-      campaignId: dto.campaignId,
-      level: 'LOW',
-      decision: 'ALLOW',
-      reasons: [],
-      ruleVersion: 'stub-v1',
-      evaluatedAt: new Date().toISOString(),
-    };
+  async assess(dto: CreateAssessmentDto): Promise<AssessmentResult> {
+    // Idempotent theo claimId: S1 retry worker có thể gửi lại cùng claim.
+    // Đã chấm rồi thì trả kết quả cũ, không chấm lại (đồ thị đã đổi,
+    // chấm lại có thể ra kết quả khác).
+    const existing = await this.repository.findAssessment(dto.claimId);
+    if (existing) {
+      return this.reuse(existing, dto);
+    }
+
+    try {
+      return await this.repository.evaluateAndSave({
+        claimId: dto.claimId,
+        userId: dto.userId,
+        campaignId: dto.campaignId,
+        // Chỉ lưu bản băm, không lưu dấu vân tay / IP gốc.
+        deviceKey: dto.visitorId ? hashFingerprint(dto.visitorId) : null,
+        ipKey: dto.ip ? hashFingerprint(dto.ip) : null,
+      });
+    } catch (error) {
+      // Hai request cùng claimId chạy song song: request sau vấp khóa
+      // duy nhất Assessment.claimId → đọc lại kết quả request trước đã ghi.
+      if (isConstraintError(error)) {
+        const saved = await this.repository.findAssessment(dto.claimId);
+        if (saved) {
+          return this.reuse(saved, dto);
+        }
+      }
+      throw error;
+    }
+  }
+
+  async getAssessment(claimId: string): Promise<AssessmentResult> {
+    const assessment = await this.repository.findAssessment(claimId);
+    if (!assessment) {
+      throw new NotFoundException({
+        code: 'ASSESSMENT_NOT_FOUND',
+        message: 'Không tìm thấy kết quả chấm cho claim này',
+      });
+    }
+    return assessment;
+  }
+
+  private reuse(
+    existing: StoredAssessment,
+    dto: CreateAssessmentDto,
+  ): AssessmentResult {
+    // Cùng claimId mà khác user/campaign: người gọi gửi sai dữ liệu.
+    if (
+      existing.userId !== dto.userId ||
+      existing.campaignId !== dto.campaignId
+    ) {
+      throw new ConflictException({
+        code: 'ASSESSMENT_CONFLICT',
+        message: 'claimId này đã được chấm cho user hoặc campaign khác',
+      });
+    }
+    return existing;
   }
 }

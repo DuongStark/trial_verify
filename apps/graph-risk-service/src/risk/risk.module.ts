@@ -1,10 +1,13 @@
 import { Module } from '@nestjs/common';
-import { InternalTokenGuard } from './internal-token.guard.js';
+import { AuthModule } from '../auth/auth.module.js';
+import { RiskAdminController } from './risk-admin.controller.js';
 import { RiskController } from './risk.controller.js';
+import { RiskRepository } from './risk.repository.js';
 import { RiskService } from './risk.service.js';
 
 @Module({
-  controllers: [RiskController],
-  providers: [RiskService, InternalTokenGuard],
+  imports: [AuthModule],
+  controllers: [RiskController, RiskAdminController],
+  providers: [RiskService, RiskRepository],
 })
 export class RiskModule {}
