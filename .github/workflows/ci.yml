@@ -1,0 +1,38 @@
+# CI: mỗi lần push / mở PR, chạy lint + unit test + build cho cả 3 service.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  service:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        service: [account-trial-service, graph-risk-service, fraud-case-service]
+    defaults:
+      run:
+        working-directory: apps/${{ matrix.service }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: apps/${{ matrix.service }}/package-lock.json
+      - run: npm ci
+      # Service nào dùng Prisma thì sinh Prisma Client trước khi lint/test.
+      - run: if [ -f prisma/schema.prisma ]; then npx prisma generate; fi
+      - run: npm run lint
+      - run: npm test
+      - run: npm run build
+
+  compose:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      # Kiểm tra docker-compose.yml hợp lệ và chạy được khi không có .env.
+      - run: docker compose config -q
