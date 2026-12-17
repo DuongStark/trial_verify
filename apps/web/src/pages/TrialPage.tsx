@@ -14,6 +14,7 @@ import {
 import { ApiError } from '../api/client';
 import { trialsApi } from '../api/endpoints';
 import { useAuth } from '../auth/AuthContext';
+import { ClaimResultModal } from '../components/trial/ClaimResultModal';
 import { PhoneVerifyPanel } from '../components/trial/PhoneVerifyPanel';
 import { Alert } from '../components/ui/Alert';
 import { Badge, ClaimStatusBadge } from '../components/ui/Badge';
@@ -41,6 +42,7 @@ export function TrialPage({ pollIntervalMs = 3000 }: TrialPageProps) {
   const [fpReady, setFpReady] = useState(false);
 
   const [claiming, setClaiming] = useState(false);
+  const [modalOpen, setModalOpen] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [pollTimedOut, setPollTimedOut] = useState(false);
 
@@ -154,6 +156,7 @@ export function TrialPage({ pollIntervalMs = 3000 }: TrialPageProps) {
     if (!activeCampaign) return;
     setErrorMessage(null);
     setClaiming(true);
+    setModalOpen(true);
 
     const key = idempotencyRef.current.getOrCreateKey();
     try {
@@ -168,6 +171,7 @@ export function TrialPage({ pollIntervalMs = 3000 }: TrialPageProps) {
       idempotencyRef.current.clear();
       upsertClaim(created);
     } catch (err) {
+      setModalOpen(false);
       if (err instanceof ApiError) {
         if (err.code === 'EMAIL_NOT_VERIFIED') {
           idempotencyRef.current.clear();
@@ -373,11 +377,13 @@ export function TrialPage({ pollIntervalMs = 3000 }: TrialPageProps) {
             {latestClaim.status === 'VERIFY_REQUIRED' && (
               <div className="mt-5">
                 <p className="text-sm text-[#425466]">{latestClaim.message}</p>
-                <PhoneVerifyPanel
-                  claimId={latestClaim.claimId}
-                  onClaimUpdated={upsertClaim}
-                  onReloadClaim={() => refreshSingleClaim(latestClaim.claimId)}
-                />
+                {!modalOpen && (
+                  <PhoneVerifyPanel
+                    claimId={latestClaim.claimId}
+                    onClaimUpdated={upsertClaim}
+                    onReloadClaim={() => refreshSingleClaim(latestClaim.claimId)}
+                  />
+                )}
               </div>
             )}
 
@@ -483,6 +489,17 @@ export function TrialPage({ pollIntervalMs = 3000 }: TrialPageProps) {
             </div>
           </Card>
         )}
+        {/* Claim Result Popup */}
+        <ClaimResultModal
+          open={modalOpen}
+          submitting={claiming}
+          claim={latestClaim}
+          durationDays={durationDays}
+          pollTimedOut={pollTimedOut}
+          onClose={() => setModalOpen(false)}
+          onRefreshClaim={refreshSingleClaim}
+          onClaimUpdated={upsertClaim}
+        />
       </main>
     </div>
   );
