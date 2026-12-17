@@ -51,7 +51,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setUser(profile);
       return profile;
     } catch {
-      setUser(null);
+      // 401 is already cleared by unauthorizedHandler; keep existing user on transient errors
       return null;
     }
   }, []);

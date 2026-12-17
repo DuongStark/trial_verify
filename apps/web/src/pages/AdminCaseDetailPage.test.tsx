@@ -158,6 +158,109 @@ describe('AdminCaseDetailPage', () => {
     });
   });
 
+  it('keeps 409 CASE_ALREADY_CLOSED error banner visible after case refreshes to CLOSED', async () => {
+    const user = userEvent.setup();
+    vi.spyOn(adminApi, 'getCase')
+      .mockResolvedValueOnce(BASE_CASE)
+      .mockResolvedValueOnce({
+        ...BASE_CASE,
+        status: 'CLOSED',
+        conclusion: 'FALSE_POSITIVE',
+        closedAt: '2026-12-17T09:59:00.000Z',
+      });
+    vi.spyOn(adminApi, 'getCaseGraph').mockResolvedValue({ nodes: [], edges: [] });
+    vi.spyOn(adminApi, 'concludeCase').mockRejectedValue(
+      new ApiError(409, 'CASE_ALREADY_CLOSED', 'Hồ sơ này đã được đóng trước đó'),
+    );
+
+    renderCaseDetail();
+
+    await user.click(await screen.findByLabelText(/Xác nhận gian lận/i));
+    await user.click(screen.getByRole('button', { name: /Lưu kết luận/i }));
+
+    expect(await screen.findByText(/Hồ sơ đã được đóng/i)).toBeInTheDocument();
+    expect(screen.getByText('Hồ sơ này đã được đóng trước đó')).toBeInTheDocument();
+  });
+
+  it('clears stale case state and ignores late responses when navigating to a related case', async () => {
+    const user = userEvent.setup();
+    const caseB: FraudCase = {
+      ...BASE_CASE,
+      caseId: 'case-bbbb-2222',
+      claimId: 'claim-2222-zzzz',
+      userId: 'user-2222-dddd',
+      reasons: ['CLAIM_BURST'],
+      relatedUserIds: [],
+    };
+
+    const deferredA: {
+      resolve: ((val: Awaited<ReturnType<typeof adminApi.getRiskAssessment>>) => void) | null;
+    } = { resolve: null };
+
+    vi.spyOn(adminApi, 'getCase').mockImplementation(async (caseId) =>
+      caseId === caseB.caseId ? caseB : BASE_CASE,
+    );
+    vi.spyOn(adminApi, 'getCaseGraph').mockResolvedValue({ nodes: [], edges: [] });
+    vi.spyOn(adminApi, 'listRelatedCases').mockImplementation(async (caseId) =>
+      caseId === BASE_CASE.caseId
+        ? { caseId: BASE_CASE.caseId, relatedUserIds: ['user-2222-dddd'], relatedCases: [caseB] }
+        : { caseId: caseB.caseId, relatedUserIds: [], relatedCases: [] },
+    );
+    vi.spyOn(adminApi, 'listCaseEvents').mockImplementation(async (caseId) => [
+      {
+        id: `ev-${caseId}`,
+        caseId,
+        eventType: caseId === caseB.caseId ? 'CASE_ENRICHED' : 'CASE_CREATED',
+        payload: {},
+        createdAt: '2026-12-17T09:00:00.000Z',
+      },
+    ]);
+    vi.spyOn(adminApi, 'getRiskAssessment').mockImplementation((claimId) => {
+      if (claimId === BASE_CASE.claimId) {
+        return new Promise((resolve) => {
+          deferredA.resolve = resolve;
+        });
+      }
+      return Promise.resolve({
+        assessmentId: 'asm-b',
+        claimId: caseB.claimId,
+        userId: caseB.userId,
+        campaignId: caseB.campaignId,
+        level: 'MEDIUM',
+        decision: 'VERIFY',
+        reasons: ['CLAIM_BURST'],
+        evaluatedAt: '2026-12-17T10:00:00.000Z',
+      });
+    });
+
+    renderCaseDetail();
+
+    const relatedRow = await screen.findByText('case-bbb');
+    await user.click(relatedRow);
+
+    expect(
+      await screen.findByText('Nhiều tài khoản xin trial dồn dập từ cùng mạng'),
+    ).toBeInTheDocument();
+    expect(await screen.findByText('VERIFY (MEDIUM)')).toBeInTheDocument();
+
+    // Resolve stale Case A assessment AFTER navigating to Case B
+    deferredA.resolve?.({
+      assessmentId: 'asm-a-late',
+      claimId: BASE_CASE.claimId,
+      userId: BASE_CASE.userId,
+      campaignId: BASE_CASE.campaignId,
+      level: 'HIGH',
+      decision: 'REJECT',
+      reasons: BASE_CASE.reasons,
+      evaluatedAt: '2026-12-17T09:00:00.000Z',
+    });
+
+    await new Promise((r) => setTimeout(r, 20));
+
+    expect(screen.getByText('VERIFY (MEDIUM)')).toBeInTheDocument();
+    expect(screen.queryByText('REJECT (HIGH)')).not.toBeInTheDocument();
+  });
+
   it('contains zero Unicode emojis across all apps/web/src source files', () => {
     const srcRoot = path.resolve(process.cwd(), 'src');
     const emojiRegex = /\p{Extended_Pictographic}/u;

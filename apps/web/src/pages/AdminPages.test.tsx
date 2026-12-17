@@ -115,4 +115,23 @@ describe('Admin Dashboard and Case Queue', () => {
     const emptyImg = await screen.findByAltText(/Không có hồ sơ gian lận/i);
     expect(emptyImg).toHaveAttribute('src', '/assets/empty-cases-clear.png');
   });
+
+  it('AdminDashboardPage replaces loading spinner with retry state when initial fetch fails', async () => {
+    vi.spyOn(adminApi, 'getDashboardOverview').mockRejectedValue(
+      new Error('Server unreachable'),
+    );
+    vi.spyOn(adminApi, 'listCases').mockRejectedValue(new Error('Server unreachable'));
+
+    render(
+      <MemoryRouter initialEntries={['/admin']}>
+        <AdminDashboardPage />
+      </MemoryRouter>,
+    );
+
+    expect(
+      await screen.findByText('Không thể tải dữ liệu tổng quan Dashboard.'),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/Đang tải số liệu tổng quan/i)).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Thử tải lại/i })).toBeInTheDocument();
+  });
 });

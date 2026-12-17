@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { CheckCircle2, Clock, Gavel, ShieldAlert, ShieldCheck } from 'lucide-react';
 import { ApiError } from '../../api/client';
 import { adminApi } from '../../api/endpoints';
@@ -26,6 +26,12 @@ export function ConclusionPanel({
   const [note, setNote] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+
+  useEffect(() => {
+    setConclusion('');
+    setNote('');
+    setErrorMessage(null);
+  }, [fraudCase.caseId]);
 
   const isClosed = fraudCase.status === 'CLOSED';
   const isPendingEnrichment = fraudCase.enrichmentStatus !== 'DONE';
@@ -66,6 +72,8 @@ export function ConclusionPanel({
       />
 
       <div className="p-5 space-y-4">
+        {errorMessage && <Alert variant="error">{errorMessage}</Alert>}
+
         {isClosed ? (
           <div className="space-y-4">
             <div className="rounded-xl border border-[#E3E8EE] bg-[#F7FAFC] p-4 space-y-3">
@@ -116,8 +124,6 @@ export function ConclusionPanel({
                 </div>
               </Alert>
             )}
-
-            {errorMessage && <Alert variant="error">{errorMessage}</Alert>}
 
             <fieldset disabled={!canConclude || submitting} className="space-y-2.5">
               <legend className="text-xs font-semibold text-[#0A2540] mb-1">

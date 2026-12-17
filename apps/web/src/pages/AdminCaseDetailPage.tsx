@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import {
   AlertTriangle,
@@ -53,14 +53,18 @@ export function AdminCaseDetailPage() {
   const [events, setEvents] = useState<CaseEvent[]>([]);
   const [assessment, setAssessment] = useState<RiskAssessment | null>(null);
   const [expandedEventIds, setExpandedEventIds] = useState<Record<string, boolean>>({});
+  const requestSeqRef = useRef(0);
 
-  const loadGraph = useCallback(async (caseId: string) => {
+  const loadGraph = useCallback(async (caseId: string, seq?: number) => {
+    const activeSeq = seq ?? requestSeqRef.current;
     setGraphLoading(true);
     setGraphError(null);
     try {
       const data = await adminApi.getCaseGraph(caseId);
+      if (activeSeq !== requestSeqRef.current) return;
       setGraph(data);
     } catch (err) {
+      if (activeSeq !== requestSeqRef.current) return;
       setGraph(null);
       if (err instanceof ApiError) {
         setGraphError(err.message);
@@ -68,43 +72,66 @@ export function AdminCaseDetailPage() {
         setGraphError('Dịch vụ Risk tạm thời không phản hồi');
       }
     } finally {
-      setGraphLoading(false);
+      if (activeSeq === requestSeqRef.current) {
+        setGraphLoading(false);
+      }
     }
   }, []);
 
-  const loadCoreCase = useCallback(async (caseId: string) => {
+  const loadCoreCase = useCallback(async (caseId: string, seq?: number) => {
+    const activeSeq = seq ?? requestSeqRef.current;
     setCaseError(null);
     try {
       const data = await adminApi.getCase(caseId);
+      if (activeSeq !== requestSeqRef.current) return;
       setFraudCase(data);
       adminApi
         .getRiskAssessment(data.claimId)
-        .then((res) => setAssessment(res))
-        .catch(() => setAssessment(null));
+        .then((res) => {
+          if (activeSeq === requestSeqRef.current) setAssessment(res);
+        })
+        .catch(() => {
+          if (activeSeq === requestSeqRef.current) setAssessment(null);
+        });
     } catch (err) {
+      if (activeSeq !== requestSeqRef.current) return;
       if (err instanceof ApiError) {
         setCaseError(err.message);
       } else {
         setCaseError('Không thể tải thông tin hồ sơ.');
       }
     } finally {
-      setCaseLoading(false);
+      if (activeSeq === requestSeqRef.current) {
+        setCaseLoading(false);
+      }
     }
   }, []);
 
-  const loadSecondary = useCallback(async (caseId: string) => {
+  const loadSecondary = useCallback(async (caseId: string, seq?: number) => {
+    const activeSeq = seq ?? requestSeqRef.current;
     const [relatedResult, eventsResult] = await Promise.allSettled([
       adminApi.listRelatedCases(caseId),
       adminApi.listCaseEvents(caseId),
     ]);
+    if (activeSeq !== requestSeqRef.current) return;
     if (relatedResult.status === 'fulfilled') setRelated(relatedResult.value);
     if (eventsResult.status === 'fulfilled') setEvents(eventsResult.value);
   }, []);
 
   const loadAll = useCallback(async () => {
     if (!id) return;
+    requestSeqRef.current += 1;
+    const seq = requestSeqRef.current;
     setCaseLoading(true);
-    await Promise.all([loadCoreCase(id), loadGraph(id), loadSecondary(id)]);
+    setCaseError(null);
+    setFraudCase(null);
+    setGraph(null);
+    setGraphError(null);
+    setRelated(null);
+    setEvents([]);
+    setAssessment(null);
+    setExpandedEventIds({});
+    await Promise.all([loadCoreCase(id, seq), loadGraph(id, seq), loadSecondary(id, seq)]);
   }, [id, loadCoreCase, loadGraph, loadSecondary]);
 
   useEffect(() => {
@@ -365,6 +392,7 @@ export function AdminCaseDetailPage() {
           {/* Right Sticky Column (Conclusion + Risk Signals) */}
           <div className="xl:col-span-4 space-y-6 xl:sticky xl:top-20">
             <ConclusionPanel
+              key={fraudCase.caseId}
               fraudCase={fraudCase}
               onCaseUpdated={(updated) => {
                 setFraudCase(updated);

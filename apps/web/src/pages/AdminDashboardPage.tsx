@@ -130,10 +130,30 @@ export function AdminDashboardPage() {
       <div className="space-y-6">
         {errorMessage && <Alert variant="error">{errorMessage}</Alert>}
 
-        {loading || !overview ? (
+        {loading ? (
           <Card className="p-12 flex items-center justify-center gap-3 text-sm text-[#425466]">
             <Loader2 className="h-5 w-5 animate-spin text-[#635BFF]" strokeWidth={1.75} />
             Đang tải số liệu tổng quan...
+          </Card>
+        ) : !overview ? (
+          <Card className="p-10 text-center space-y-3">
+            <p className="text-sm font-semibold text-[#0A2540]">
+              Chưa thể hiển thị dữ liệu tổng quan
+            </p>
+            <p className="text-xs text-[#697386]">
+              Vui lòng kiểm tra kết nối tới dịch vụ S3 Fraud Case và thử lại.
+            </p>
+            <div>
+              <Button
+                variant="secondary"
+                size="sm"
+                loading={refreshing}
+                onClick={() => loadDashboard(true)}
+                icon={<RefreshCw className="h-3.5 w-3.5" strokeWidth={1.75} />}
+              >
+                Thử tải lại
+              </Button>
+            </div>
           </Card>
         ) : (
           <>
