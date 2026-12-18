@@ -10,7 +10,7 @@ import {
   type RiskLevel,
 } from './risk-rules.js';
 
-const WINDOW_MS = 30 * 24 * 60 * 60 * 1000; // mọi phép đếm chỉ xét 30 ngày
+const WINDOW_MS = 30 * 24 * 60 * 60 * 1000; // các phép đếm chỉ xét 30 ngày, trừ luật 1
 const BURST_WINDOW_MS = 10 * 60 * 1000; // luật 6: 10 phút
 
 export interface StoredAssessment {
@@ -39,6 +39,13 @@ const GOT_TRIAL = `(
            WHERE t.at >= datetime($since) }
   OR EXISTS { MATCH (other)-[:HAS_ASSESSMENT]->(a:Assessment {campaignId: $campaignId, decision: 'ALLOW'})
               WHERE a.evaluatedAt >= datetime($since) }
+)`;
+
+// Như GOT_TRIAL nhưng không giới hạn thời gian: luật 1 (BR-07) giữ suốt vòng đời
+// campaign, nếu không thì sau 30 ngày cùng thiết bị lại xin được trial lần nữa.
+const GOT_TRIAL_IN_CAMPAIGN = `(
+  EXISTS { MATCH (other)-[:GOT_TRIAL]->(:Trial {campaignId: $campaignId}) }
+  OR EXISTS { MATCH (other)-[:HAS_ASSESSMENT]->(:Assessment {campaignId: $campaignId, decision: 'ALLOW'}) }
 )`;
 
 const RETURN_ASSESSMENT = `
@@ -176,11 +183,12 @@ export class RiskRepository implements OnApplicationBootstrap {
 
     if (params.deviceKey) {
       // `other.userId <> $userId`: không tính chính người đang claim.
+      // otherAccounts (luật 2, 4) chỉ xét 30 ngày; trialAccounts (luật 1) xét cả campaign.
       const result = await tx.run(
         `MATCH (:Device {key: $deviceKey})<-[r:USED_DEVICE]-(other:User)
-         WHERE other.userId <> $userId AND r.lastSeen >= datetime($since)
-         RETURN count(DISTINCT other) AS otherAccounts,
-                count(DISTINCT CASE WHEN ${GOT_TRIAL} THEN other END) AS trialAccounts`,
+         WHERE other.userId <> $userId
+         RETURN count(DISTINCT CASE WHEN r.lastSeen >= datetime($since) THEN other END) AS otherAccounts,
+                count(DISTINCT CASE WHEN ${GOT_TRIAL_IN_CAMPAIGN} THEN other END) AS trialAccounts`,
         params,
       );
       const record = result.records[0];
