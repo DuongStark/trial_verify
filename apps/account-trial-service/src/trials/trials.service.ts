@@ -22,6 +22,9 @@ import {
 
 // Retry worker thử lại sau 15 giây (THIET_KE_CHOT mục 3.5).
 export const RETRY_DELAY_MS = 15_000;
+// S2 trả 4xx = lỗi code/cấu hình của chính hệ thống (client không tự gây ra được):
+// vẫn thử lại nhưng thưa, để sửa xong lỗi thì claim tự chạy tiếp, không kẹt PENDING mãi.
+export const REJECTED_RETRY_DELAY_MS = 5 * 60_000;
 
 export interface CampaignView {
   campaignId: string;
@@ -175,11 +178,13 @@ export class TrialsService {
       });
     } catch (error) {
       // S2 lỗi / timeout / cầu dao ngắt: giữ PENDING, không bao giờ tự cấp trial.
-      // S2 trả 4xx: dữ liệu sai, gửi lại cũng sai → không hẹn thử lại.
+      // S2 trả 4xx: cũng giữ PENDING, hẹn thử lại thưa hơn.
       return this.keepPending(
         claimId,
         error instanceof Error ? error.message : 'S2 không phản hồi',
-        !(error instanceof RiskRequestRejectedError),
+        error instanceof RiskRequestRejectedError
+          ? REJECTED_RETRY_DELAY_MS
+          : RETRY_DELAY_MS,
       );
     }
     if (!['ALLOW', 'VERIFY', 'REJECT'].includes(assessment.decision)) {
@@ -187,7 +192,7 @@ export class TrialsService {
       return this.keepPending(
         claimId,
         `S2 trả decision không hợp lệ: ${assessment.decision}`,
-        true,
+        RETRY_DELAY_MS,
       );
     }
     await this.applyAssessment(
@@ -249,7 +254,7 @@ export class TrialsService {
   private async keepPending(
     claimId: string,
     reason: string,
-    retry: boolean,
+    retryDelayMs: number,
   ): Promise<ClaimView> {
     this.logger.warn(`Chưa xử lý được claim ${claimId}: ${reason}`);
     // Chỉ ghi lỗi khi claim vẫn đang chờ, để không ghi nhầm vào claim
@@ -259,7 +264,7 @@ export class TrialsService {
       data: {
         lastError: reason,
         retryCount: { increment: 1 },
-        nextRetryAt: retry ? new Date(Date.now() + RETRY_DELAY_MS) : null,
+        nextRetryAt: new Date(Date.now() + retryDelayMs),
       },
     });
     return this.readClaim(claimId);

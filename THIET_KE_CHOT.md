@@ -117,7 +117,7 @@ Không service nào đọc database của service khác.
 
 | Lời gọi | Timeout | Thử lại | Khi vẫn lỗi |
 |---|---|---|---|
-| S1 → S2 chấm điểm (POST) | 2 giây | Không thử lại ngay (user đang chờ). Retry worker quét mỗi 10 giây, mỗi claim hẹn lại sau 15 giây | Claim giữ PENDING, trả 202 |
+| S1 → S2 chấm điểm (POST) | 2 giây | Không thử lại ngay (user đang chờ). Retry worker quét mỗi 10 giây, mỗi claim hẹn lại sau 15 giây (S2 trả 4xx: 5 phút) | Claim giữ PENDING, trả 202 |
 | S3 → S2 tài khoản liên quan (GET, chạy nền) | 3 giây | Worker thử lại mỗi 30 giây | Hồ sơ vẫn còn, enrichment `PENDING` |
 | S3 → S2 đồ thị (GET, admin đang chờ) | 3 giây | Thử lại ngay 1 lần (GET không gây tác dụng phụ) | 503 `RISK_SERVICE_UNAVAILABLE` hoặc 504 `RISK_SERVICE_TIMEOUT` |
 | S1 → RabbitMQ | 2 giây (chờ xác nhận) | Outbox gửi lại mỗi 2 giây | Event nằm trong outbox, không mất |
@@ -199,7 +199,7 @@ Danh sách tempmail: `apps/account-trial-service/data/disposable-email-domains.t
    - Trùng (user, campaign) với key khác → 409 `TRIAL_ALREADY_CLAIMED`.
 3. Gọi S2 qua circuit breaker (timeout 2 giây).
    - Lỗi hạ tầng (timeout, mất kết nối, 5xx) hoặc cầu dao đang ngắt → giữ `PENDING_RISK_CHECK`, ghi `last_error`, hẹn `next_retry_at` = bây giờ + 15 giây.
-   - S2 trả 4xx → cũng giữ PENDING và ghi `last_error`, nhưng **không hẹn thử lại**: dữ liệu gửi đi sai thì gửi lại cũng sai.
+   - S2 trả 4xx → cũng giữ PENDING, ghi `last_error`, nhưng hẹn thử lại **thưa hơn** (5 phút) và không tính vào cầu dao. 4xx chỉ xảy ra khi code/cấu hình của chính hệ thống sai (client không tự gây ra được, vì S1 kiểm tra `visitorId` chặt hơn S2); sửa xong thì claim tự chạy tiếp, không kẹt PENDING mãi. Không chuyển REJECTED, vì như vậy là phạt người dùng vì lỗi của hệ thống.
 4. Áp kết quả — **chỉ khi claim vẫn còn `PENDING_RISK_CHECK`** (chống ghi đè), trong một transaction cùng outbox:
    - `ALLOW` → `ACTIVE` + outbox `trial.activated.v1`
    - `VERIFY` → `VERIFY_REQUIRED` (chưa phát event)
@@ -225,7 +225,7 @@ Danh sách tempmail: `apps/account-trial-service/data/disposable-email-domains.t
 
 - Mỗi 10 giây: lấy claim `PENDING_RISK_CHECK` có `next_retry_at <= now()`.
 - Cầu dao đang OPEN → bỏ qua lượt này.
-- Gọi lại S2 với cùng `claimId` (S2 idempotent theo `claimId`). Lỗi → `retry_count + 1`, hẹn lại sau 15 giây.
+- Gọi lại S2 với cùng `claimId` (S2 idempotent theo `claimId`). Lỗi → `retry_count + 1`, hẹn lại sau 15 giây (S2 trả 4xx: sau 5 phút).
 - Không bao giờ tự cấp trial khi S2 lỗi.
 
 ### 3.6. Outbox publisher
@@ -262,7 +262,7 @@ Unique: `User.userId`, `Device.key`, `Ip.key`, `Assessment.claimId`, `Trial.clai
 ### 4.2. Luật quyết định
 
 "Người đã nhận trial" = có event `trial.activated` **hoặc** đã được S2 chấm `ALLOW` cho cùng campaign.
-"Mạng công cộng" = IP có từ 10 tài khoản trở lên trong 30 ngày. Mọi phép đếm chỉ xét 30 ngày gần nhất.
+"Mạng công cộng" = IP có từ 10 tài khoản trở lên trong 30 ngày. Các phép đếm chỉ xét 30 ngày gần nhất, **trừ luật 1**: lịch sử trial của thiết bị giữ suốt vòng đời campaign (nếu không, sau 30 ngày cùng thiết bị lại xin được trial).
 
 | Thứ tự | Điều kiện | Nhóm | Kết quả | Mã lý do |
 |---|---|---|---|---|
@@ -404,7 +404,7 @@ Event mẫu:
 - Script trong `scripts/`:
   - `reset-demo.sh`: đưa dữ liệu về trạng thái sạch trước khi demo (hỏi xác nhận trước khi xóa).
   - `demo.mjs`: chạy kịch bản demo 10 cảnh (lời thoại ở `explanations/kich-ban-demo.md`).
-  - `fault-tests.mjs`, `evaluate-rules.mjs`: mục 8; kết quả lưu ở `docs/fault-tests/`.
+  - `fault-tests.mjs`, `evaluate-rules.mjs`, `device-rule-tests.mjs` (luật 1 khi chạy đồng thời và khi trial cũ hơn 30 ngày): mục 8; kết quả lưu ở `docs/fault-tests/`.
   - `export-openapi.sh`: xuất OpenAPI.
 
 ---
@@ -524,4 +524,6 @@ Không đổi kiến trúc, bốn lớp rào hay 12 quy tắc nghiệp vụ. Ch�
 | Chốt chi tiết | Tạo claim là một lệnh insert (mục 3.3); outbox dừng lượt khi lỗi (mục 3.6) | Đã bỏ outbox audit nên không cần transaction; giữ thứ tự event |
 | Chốt chi tiết | `/graph` của S2 không lọc 30 ngày, `/neighbors` có lọc (mục 4.3) | Admin xem toàn cảnh; hồ sơ liên quan chỉ tính gần đây |
 | Chưa làm | Container `web`, `location /` ở gateway | Làm cùng React (B7) |
+| Sửa lỗi (18/12) | S2 trả 4xx: claim hẹn thử lại sau 5 phút thay vì không bao giờ thử lại (mục 3.3, 3.5) | Trước đây claim kẹt PENDING vĩnh viễn và người dùng không xin lại được (BR-04) |
+| Sửa lỗi (18/12) | Luật 1 xét trial của thiết bị trong cả campaign, không chỉ 30 ngày (mục 4.2) | Rà soát báo cáo phát hiện: sau 30 ngày cùng thiết bị xin được trial lần hai, vi phạm BR-07. Kiểm tra bằng `scripts/device-rule-tests.mjs` |
 

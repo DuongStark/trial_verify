@@ -7,7 +7,11 @@ import { Prisma } from '@prisma/client';
 import { CircuitOpenError } from '../common/circuit-breaker.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { RiskClient, RiskRequestRejectedError } from './risk-client.service.js';
-import { TrialsService } from './trials.service.js';
+import {
+  REJECTED_RETRY_DELAY_MS,
+  RETRY_DELAY_MS,
+  TrialsService,
+} from './trials.service.js';
 
 const CAMPAIGN_ID = 'PREMIUM_7_DAYS';
 const CLAIM_ID = '11111111-1111-4111-8111-111111111111';
@@ -186,11 +190,15 @@ describe('TrialsService', () => {
       expect(prisma.$transaction).not.toHaveBeenCalled();
     });
 
-    it('S2 trả 4xx: giữ PENDING nhưng không hẹn thử lại', async () => {
+    it('S2 trả 4xx: giữ PENDING, hẹn thử lại thưa (5 phút) thay vì 15 giây', async () => {
       const { prisma, risk, create } = setup();
-      risk.assess.mockRejectedValue(new RiskRequestRejectedError(409));
+      risk.assess.mockRejectedValue(new RiskRequestRejectedError(400));
+      const before = Date.now();
       await create();
-      expect(prisma.trialClaim.updateMany.mock.calls[0][0].data.nextRetryAt).toBeNull();
+      const { data } = prisma.trialClaim.updateMany.mock.calls[0][0];
+      expect(data.nextRetryAt.getTime() - before).toBeGreaterThanOrEqual(REJECTED_RETRY_DELAY_MS);
+      expect(REJECTED_RETRY_DELAY_MS).toBeGreaterThan(RETRY_DELAY_MS);
+      expect(prisma.$transaction).not.toHaveBeenCalled();
     });
 
     it('decision lạ: giữ PENDING, không cấp trial', async () => {

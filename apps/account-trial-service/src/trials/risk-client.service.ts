@@ -18,7 +18,8 @@ export interface RiskAssessmentResponse {
   evaluatedAt: string;
 }
 
-// S2 trả 4xx: dữ liệu gửi đi sai, gửi lại y hệt cũng sai → không hẹn thử lại.
+// S2 trả 4xx: lỗi code/cấu hình phía S1, không phải S2 sập → không tính vào cầu dao,
+// claim được hẹn thử lại thưa (REJECTED_RETRY_DELAY_MS).
 export class RiskRequestRejectedError extends Error {
   constructor(readonly status: number) {
     super(`S2 từ chối request (HTTP ${status})`);
