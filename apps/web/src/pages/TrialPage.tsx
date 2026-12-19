@@ -237,6 +237,7 @@ export function TrialPage({ pollIntervalMs = 3000 }: TrialPageProps) {
               variant="ghost"
               size="sm"
               onClick={logout}
+              aria-label="Đăng xuất"
               icon={<LogOut className="h-4 w-4" strokeWidth={1.75} />}
             >
               <span className="hidden sm:inline">Đăng xuất</span>

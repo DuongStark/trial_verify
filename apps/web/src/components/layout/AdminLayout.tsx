@@ -41,6 +41,16 @@ export function AdminLayout({ title, subtitle, actions, children }: AdminLayoutP
     void loadHealth();
   }, [loadHealth]);
 
+  // Menu trên điện thoại: phím Esc đóng menu.
+  useEffect(() => {
+    if (!mobileOpen) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setMobileOpen(false);
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [mobileOpen]);
+
   const navLinkClass = ({ isActive }: { isActive: boolean }) =>
     `flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-medium transition ${
       isActive
@@ -120,6 +130,7 @@ export function AdminLayout({ title, subtitle, actions, children }: AdminLayoutP
               onClick={loadHealth}
               disabled={checkingHealth}
               title="Kiểm tra lại trạng thái dịch vụ"
+              aria-label="Kiểm tra lại trạng thái dịch vụ"
               className="rounded p-1 text-[#697386] hover:bg-[#EFF3F9] hover:text-[#0A2540] cursor-pointer"
             >
               <RefreshCw
@@ -173,6 +184,7 @@ export function AdminLayout({ title, subtitle, actions, children }: AdminLayoutP
             type="button"
             onClick={logout}
             title="Đăng xuất"
+            aria-label="Đăng xuất"
             className="rounded-lg p-2 text-[#697386] hover:bg-[#FEF2F2] hover:text-[#C81E1E] transition cursor-pointer"
           >
             <LogOut className="h-4 w-4" strokeWidth={1.75} />

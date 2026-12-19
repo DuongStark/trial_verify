@@ -364,9 +364,9 @@ export function AdminCasesPage() {
                     size="sm"
                     disabled={offset + PAGE_LIMIT >= total}
                     onClick={() => updateFilter({ offset: String(offset + PAGE_LIMIT) })}
-                    icon={<ChevronRight className="h-3.5 w-3.5" strokeWidth={1.75} />}
                   >
                     Trang sau
+                    <ChevronRight className="h-3.5 w-3.5" strokeWidth={1.75} />
                   </Button>
                 </div>
               </div>
