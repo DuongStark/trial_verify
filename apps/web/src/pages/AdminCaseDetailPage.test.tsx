@@ -144,11 +144,13 @@ describe('AdminCaseDetailPage', () => {
       'Cùng thiết bị với 3 tài khoản khác',
     );
     await user.click(screen.getByRole('button', { name: /Lưu kết luận/i }));
+    await user.click(screen.getByRole('button', { name: /Xác nhận đóng hồ sơ/i }));
 
     expect(await screen.findByText('Hồ sơ chưa bổ sung xong')).toBeInTheDocument();
     expect(getCaseSpy).toHaveBeenCalledTimes(2);
 
     await user.click(screen.getByRole('button', { name: /Lưu kết luận/i }));
+    await user.click(screen.getByRole('button', { name: /Xác nhận đóng hồ sơ/i }));
     await waitFor(() => {
       expect(concludeSpy).toHaveBeenCalledWith(BASE_CASE.caseId, {
         conclusion: 'CONFIRMED_FRAUD',
@@ -177,6 +179,7 @@ describe('AdminCaseDetailPage', () => {
 
     await user.click(await screen.findByLabelText(/Xác nhận gian lận/i));
     await user.click(screen.getByRole('button', { name: /Lưu kết luận/i }));
+    await user.click(screen.getByRole('button', { name: /Xác nhận đóng hồ sơ/i }));
 
     expect(await screen.findByText(/Hồ sơ đã được đóng/i)).toBeInTheDocument();
     expect(screen.getByText('Hồ sơ này đã được đóng trước đó')).toBeInTheDocument();

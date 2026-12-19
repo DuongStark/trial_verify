@@ -399,7 +399,8 @@ export function AdminCaseDetailPage() {
           </div>
 
           {/* Right Sticky Column (Conclusion + Risk Signals) */}
-          <div className="xl:col-span-4 space-y-6 xl:sticky xl:top-20">
+          {/* Màn hẹp: cột này lên trước đồ thị để quản trị viên thấy lý do và kết luận ngay. */}
+          <div className="order-first xl:order-none xl:col-span-4 space-y-6 xl:sticky xl:top-20">
             <ConclusionPanel
               key={fraudCase.caseId}
               fraudCase={fraudCase}

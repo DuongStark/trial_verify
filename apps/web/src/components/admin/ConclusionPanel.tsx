@@ -4,6 +4,7 @@ import { ApiError } from '../../api/client';
 import { adminApi } from '../../api/endpoints';
 import type { CaseConclusion, FraudCase } from '../../types/api';
 import { formatDateTime } from '../../utils/format';
+import { CONCLUSION_LABELS } from '../../utils/reasons';
 import { Alert } from '../ui/Alert';
 import { CaseStatusBadge } from '../ui/Badge';
 import { Button } from '../ui/Button';
@@ -25,12 +26,15 @@ export function ConclusionPanel({
   const [conclusion, setConclusion] = useState<CaseConclusion | ''>('');
   const [note, setNote] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  // Đóng hồ sơ là bước không hoàn tác, nên bấm "Lưu kết luận" chỉ mở bước xác nhận.
+  const [confirming, setConfirming] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   useEffect(() => {
     setConclusion('');
     setNote('');
     setErrorMessage(null);
+    setConfirming(false);
   }, [fraudCase.caseId]);
 
   const isClosed = fraudCase.status === 'CLOSED';
@@ -40,7 +44,12 @@ export function ConclusionPanel({
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
     if (!canConclude || !conclusion) return;
+    if (!confirming) {
+      setConfirming(true);
+      return;
+    }
 
+    setConfirming(false);
     setErrorMessage(null);
     setSubmitting(true);
     try {
@@ -142,7 +151,10 @@ export function ConclusionPanel({
                   name="case-conclusion"
                   value="CONFIRMED_FRAUD"
                   checked={conclusion === 'CONFIRMED_FRAUD'}
-                  onChange={() => setConclusion('CONFIRMED_FRAUD')}
+                  onChange={() => {
+                    setConclusion('CONFIRMED_FRAUD');
+                    setConfirming(false);
+                  }}
                   className="mt-1 accent-[#DF1B41]"
                 />
                 <div className="min-w-0">
@@ -168,7 +180,10 @@ export function ConclusionPanel({
                   name="case-conclusion"
                   value="FALSE_POSITIVE"
                   checked={conclusion === 'FALSE_POSITIVE'}
-                  onChange={() => setConclusion('FALSE_POSITIVE')}
+                  onChange={() => {
+                    setConclusion('FALSE_POSITIVE');
+                    setConfirming(false);
+                  }}
                   className="mt-1 accent-[#0E9F6E]"
                 />
                 <div className="min-w-0">
@@ -207,15 +222,41 @@ export function ConclusionPanel({
               />
             </div>
 
-            <Button
-              type="submit"
-              loading={submitting}
-              disabled={!canConclude || !conclusion}
-              className="w-full"
-              icon={<Gavel className="h-4 w-4" strokeWidth={1.75} />}
-            >
-              Lưu kết luận
-            </Button>
+            {confirming && conclusion ? (
+              <div
+                role="alertdialog"
+                aria-labelledby="conclusion-confirm-title"
+                className="rounded-xl border border-[#FDE68A] bg-[#FFFBEB] p-4 space-y-3"
+              >
+                <p id="conclusion-confirm-title" className="text-xs text-[#78350F] leading-relaxed">
+                  Đóng hồ sơ với kết luận{' '}
+                  <strong>{CONCLUSION_LABELS[conclusion]}</strong>? Sau khi lưu sẽ không sửa lại
+                  được.
+                </p>
+                <div className="flex flex-wrap gap-2">
+                  <Button
+                    type="submit"
+                    loading={submitting}
+                    icon={<Gavel className="h-4 w-4" strokeWidth={1.75} />}
+                  >
+                    Xác nhận đóng hồ sơ
+                  </Button>
+                  <Button type="button" variant="ghost" onClick={() => setConfirming(false)}>
+                    Quay lại
+                  </Button>
+                </div>
+              </div>
+            ) : (
+              <Button
+                type="submit"
+                loading={submitting}
+                disabled={!canConclude || !conclusion}
+                className="w-full"
+                icon={<Gavel className="h-4 w-4" strokeWidth={1.75} />}
+              >
+                Lưu kết luận
+              </Button>
+            )}
           </form>
         )}
       </div>
