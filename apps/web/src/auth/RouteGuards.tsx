@@ -54,7 +54,7 @@ export function RequireAdmin() {
           </div>
           <h1 className="text-lg font-semibold text-[#0A2540]">Không có quyền truy cập</h1>
           <p className="mt-2 text-sm text-[#425466]">
-            Khu vực VeriTrial Radar chỉ dành cho tài khoản quản trị viên (ADMIN).
+            Khu vực này chỉ dành cho tài khoản quản trị viên.
           </p>
           <Link
             to="/trial"

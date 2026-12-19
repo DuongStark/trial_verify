@@ -241,7 +241,7 @@ describe('AdminCaseDetailPage', () => {
     expect(
       await screen.findByText('Nhiều tài khoản xin trial dồn dập từ cùng mạng'),
     ).toBeInTheDocument();
-    expect(await screen.findByText('VERIFY (MEDIUM)')).toBeInTheDocument();
+    expect(await screen.findByText('Cần xác minh SĐT · rủi ro trung bình')).toBeInTheDocument();
 
     // Resolve stale Case A assessment AFTER navigating to Case B
     deferredA.resolve?.({
@@ -257,8 +257,8 @@ describe('AdminCaseDetailPage', () => {
 
     await new Promise((r) => setTimeout(r, 20));
 
-    expect(screen.getByText('VERIFY (MEDIUM)')).toBeInTheDocument();
-    expect(screen.queryByText('REJECT (HIGH)')).not.toBeInTheDocument();
+    expect(screen.getByText('Cần xác minh SĐT · rủi ro trung bình')).toBeInTheDocument();
+    expect(screen.queryByText('Từ chối · rủi ro cao')).not.toBeInTheDocument();
   });
 
   it('contains zero Unicode emojis across all apps/web/src source files', () => {

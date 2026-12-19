@@ -174,7 +174,7 @@ export function ConclusionPanel({
                 <div className="min-w-0">
                   <span className="flex items-center gap-1.5 text-sm font-semibold text-[#0A2540]">
                     <ShieldCheck className="h-4 w-4 text-[#0E9F6E]" strokeWidth={1.75} />
-                    Từ chối oan (False Positive)
+                    Từ chối oan
                   </span>
                   <p className="mt-0.5 text-xs text-[#425466]">
                     Người dùng hợp lệ bị chặn nhầm do dùng chung mạng hoặc thiết bị.

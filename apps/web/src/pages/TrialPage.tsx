@@ -222,7 +222,7 @@ export function TrialPage({ pollIntervalMs = 3000 }: TrialPageProps) {
                 className="inline-flex items-center gap-1.5 rounded-lg border border-[#D9D6FE] bg-[#F0EFFF] px-3 py-1.5 text-xs font-semibold text-[#5449F5] transition hover:bg-[#E5E2FF]"
               >
                 <Shield className="h-3.5 w-3.5" strokeWidth={1.75} />
-                Radar Console
+                Trang quản trị
               </Link>
             )}
             <div className="hidden md:flex items-center gap-2 rounded-lg border border-[#E3E8EE] bg-[#F7FAFC] px-3 py-1.5">

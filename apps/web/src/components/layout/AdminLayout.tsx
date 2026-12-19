@@ -55,7 +55,7 @@ export function AdminLayout({ title, subtitle, actions, children }: AdminLayoutP
           <Link to="/admin" className="flex items-center gap-2.5">
             <img
               src="/assets/brand-mark.png"
-              alt="VeriTrial Radar"
+              alt="VeriTrial"
               className="h-8 w-8 rounded-lg object-cover border border-[#E3E8EE]"
             />
             <div>
@@ -63,7 +63,7 @@ export function AdminLayout({ title, subtitle, actions, children }: AdminLayoutP
                 VeriTrial
               </p>
               <p className="mt-0.5 text-[11px] font-semibold tracking-wide text-[#635BFF] uppercase">
-                Radar Ops
+                Quản trị
               </p>
             </div>
           </Link>
@@ -130,9 +130,9 @@ export function AdminLayout({ title, subtitle, actions, children }: AdminLayoutP
           </div>
           <div className="space-y-1.5 text-xs">
             {[
-              { key: 'account', label: 'S1 Account & Trial', ok: health?.account },
-              { key: 'risk', label: 'S2 Graph & Risk', ok: health?.risk },
-              { key: 'fraudCase', label: 'S3 Fraud Case', ok: health?.fraudCase },
+              { key: 'account', label: 'S1 · Tài khoản & dùng thử', ok: health?.account },
+              { key: 'risk', label: 'S2 · Đồ thị & rủi ro', ok: health?.risk },
+              { key: 'fraudCase', label: 'S3 · Hồ sơ gian lận', ok: health?.fraudCase },
             ].map((svc) => (
               <div key={svc.key} className="flex items-center justify-between">
                 <span className="text-[#425466]">{svc.label}</span>
@@ -155,7 +155,7 @@ export function AdminLayout({ title, subtitle, actions, children }: AdminLayoutP
                           : 'text-[#C81E1E]'
                     }
                   >
-                    {svc.ok === undefined ? '...' : svc.ok ? 'OK' : 'Lỗi'}
+                    {svc.ok === undefined ? 'Đang kiểm tra' : svc.ok ? 'Hoạt động' : 'Lỗi'}
                   </span>
                 </span>
               </div>
@@ -167,7 +167,7 @@ export function AdminLayout({ title, subtitle, actions, children }: AdminLayoutP
         <div className="flex items-center justify-between gap-2 px-1">
           <div className="min-w-0">
             <p className="truncate text-xs font-semibold text-[#0A2540]">{user?.email}</p>
-            <p className="text-[11px] text-[#697386]">Quản trị viên (ADMIN)</p>
+            <p className="text-[11px] text-[#697386]">Quản trị viên</p>
           </div>
           <button
             type="button"

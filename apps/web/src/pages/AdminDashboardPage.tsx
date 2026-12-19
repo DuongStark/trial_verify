@@ -113,7 +113,7 @@ export function AdminDashboardPage() {
 
   return (
     <AdminLayout
-      title="Tổng quan Radar"
+      title="Tổng quan"
       subtitle="Theo dõi hồ sơ gian lận, mức ưu tiên và chất lượng luật quyết định"
       actions={
         <Button
@@ -141,7 +141,7 @@ export function AdminDashboardPage() {
               Chưa thể hiển thị dữ liệu tổng quan
             </p>
             <p className="text-xs text-[#697386]">
-              Vui lòng kiểm tra kết nối tới dịch vụ S3 Fraud Case và thử lại.
+              Vui lòng kiểm tra dịch vụ S3 (hồ sơ gian lận) rồi thử lại.
             </p>
             <div>
               <Button
@@ -191,12 +191,12 @@ export function AdminDashboardPage() {
                 <p className="mt-3 text-3xl font-bold tracking-tight text-[#0A2540] tabular-nums">
                   {overview.pendingEnrichment}
                 </p>
-                <p className="mt-1 text-xs text-[#697386]">Đang đồng bộ hàng xóm từ S2</p>
+                <p className="mt-1 text-xs text-[#697386]">Đang lấy tài khoản liên quan từ S2</p>
               </Card>
 
               <Card className="p-5">
                 <div className="flex items-center justify-between text-xs font-medium text-[#697386]">
-                  <span>Tỷ lệ từ chối oan (FP)</span>
+                  <span>Tỷ lệ từ chối oan</span>
                   <Percent className="h-4 w-4 text-[#0E9F6E]" strokeWidth={1.75} />
                 </div>
                 <p className="mt-3 text-3xl font-bold tracking-tight text-[#0A2540] tabular-nums">

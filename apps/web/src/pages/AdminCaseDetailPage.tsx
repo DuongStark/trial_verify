@@ -35,7 +35,13 @@ import type {
   RiskAssessment,
 } from '../types/api';
 import { formatDateTime, formatShortId } from '../utils/format';
-import { CASE_TYPE_LABELS, translateReason } from '../utils/reasons';
+import {
+  CASE_EVENT_LABELS,
+  CASE_TYPE_LABELS,
+  RISK_DECISION_LABELS,
+  RISK_LEVEL_LABELS,
+  translateReason,
+} from '../utils/reasons';
 
 export function AdminCaseDetailPage() {
   const { id } = useParams<{ id: string }>();
@@ -212,7 +218,7 @@ export function AdminCaseDetailPage() {
                         : 'success'
                   }
                 >
-                  Rủi ro: {fraudCase.riskLevel}
+                  Rủi ro: {RISK_LEVEL_LABELS[fraudCase.riskLevel]}
                 </Badge>
               )}
             </div>
@@ -223,21 +229,21 @@ export function AdminCaseDetailPage() {
 
           <div className="mt-4 pt-4 border-t border-[#E3E8EE] grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
             <div className="flex items-center justify-between rounded-lg bg-[#F7FAFC] px-3 py-2 border border-[#E3E8EE]">
-              <span className="text-[#697386]">Case ID</span>
+              <span className="text-[#697386]">Mã hồ sơ</span>
               <span className="inline-flex items-center gap-1 font-mono text-[#0A2540]">
                 {formatShortId(fraudCase.caseId)}
                 <CopyButton value={fraudCase.caseId} />
               </span>
             </div>
             <div className="flex items-center justify-between rounded-lg bg-[#F7FAFC] px-3 py-2 border border-[#E3E8EE]">
-              <span className="text-[#697386]">Claim ID</span>
+              <span className="text-[#697386]">Mã yêu cầu</span>
               <span className="inline-flex items-center gap-1 font-mono text-[#0A2540]">
                 {formatShortId(fraudCase.claimId)}
                 <CopyButton value={fraudCase.claimId} />
               </span>
             </div>
             <div className="flex items-center justify-between rounded-lg bg-[#F7FAFC] px-3 py-2 border border-[#E3E8EE]">
-              <span className="text-[#697386]">User ID</span>
+              <span className="text-[#697386]">Mã tài khoản</span>
               <span className="inline-flex items-center gap-1 font-mono text-[#0A2540]">
                 {formatShortId(fraudCase.userId)}
                 <CopyButton value={fraudCase.userId} />
@@ -350,8 +356,11 @@ export function AdminCaseDetailPage() {
                         <li key={ev.id} className="pl-5 relative">
                           <span className="absolute -left-[5px] top-1.5 h-2.5 w-2.5 rounded-full bg-[#635BFF] ring-4 ring-white" />
                           <div className="flex flex-wrap items-center justify-between gap-2">
-                            <span className="inline-flex items-center gap-2">
-                              <span className="font-mono text-xs font-semibold text-[#0A2540]">
+                            <span className="inline-flex flex-wrap items-baseline gap-2">
+                              <span className="text-xs font-semibold text-[#0A2540]">
+                                {CASE_EVENT_LABELS[ev.eventType] ?? ev.eventType}
+                              </span>
+                              <span className="font-mono text-[11px] text-[#697386]">
                                 {ev.eventType}
                               </span>
                             </span>
@@ -408,7 +417,7 @@ export function AdminCaseDetailPage() {
             {/* Risk Signals & Assessment from S2 */}
             <Card>
               <CardHeader
-                title="Tín hiệu rủi ro & Chấm điểm S2"
+                title="Tín hiệu rủi ro (S2)"
                 subtitle="Các luật đã kích hoạt khi tài khoản gửi yêu cầu dùng thử"
               />
               <div className="p-5 space-y-4">
@@ -428,7 +437,9 @@ export function AdminCaseDetailPage() {
                               : 'success'
                         }
                       >
-                        {assessment.decision} ({assessment.level})
+                        {`${RISK_DECISION_LABELS[assessment.decision]} · rủi ro ${RISK_LEVEL_LABELS[
+                          assessment.level
+                        ].toLowerCase()}`}
                       </Badge>
                     </div>
                     <div className="flex items-center justify-between text-[#697386]">
