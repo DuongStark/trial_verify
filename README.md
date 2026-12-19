@@ -6,30 +6,16 @@ Hệ thống phát hiện lạm dụng trial đa tài khoản bằng browser fin
 
 ## Trạng thái
 
-- [x] M0 — Cài môi trường (Node, Docker, Git, VS Code)
-- [x] M1 — Bộ xương 3 service + gateway + health  
-  - [x] S1 NestJS + `GET /health`  
-  - [x] S2 NestJS + `GET /health`  
-  - [x] S3 NestJS + `GET /health`  
-  - [x] Dockerfile + `.dockerignore` cho 3 service  
-  - [x] Build và chạy thử từng container  
-  - [x] `docker-compose.yml` + PostgreSQL + Neo4j + RabbitMQ  
-  - [x] Kiểm tra DB isolation, Neo4j, RabbitMQ health  
-  - [x] NGINX gateway tại `localhost:8080`  
-  - [x] Chỉ gateway mở port public; 3001–3003 là nội bộ
-- [ ] M2 — S1 Account & Trial  
-  - [x] Prisma schema, đăng ký/đăng nhập JWT, `/users/me`, campaign  
-  - [x] Tạo claim (idempotency, outbox), gọi S2, auto policy ALLOW/VERIFY/REJECT
-- [ ] B1 — Dọn schema S1, email chuẩn hóa, chặn tempmail, xác minh email (Mailpit), giới hạn tốc độ NGINX
-- [ ] B2 — Dấu vân tay/IP khi claim, outbox kết quả, `GET /claims/{id}`, xác minh số điện thoại
-- [ ] B3 — Outbox publisher, RabbitMQ, S3 tạo hồ sơ (inbox, DLQ)
-- [ ] B4 — S2 thật: Neo4j + luật quyết định, nhận event trial
-- [ ] B5 — Circuit breaker, retry worker, FAULT-01/02/03
-- [ ] B6 — S3 enrichment, hồ sơ liên quan, mức ưu tiên, dashboard
-- [ ] B7 — React
-- [ ] B8 — Swagger, Postman, script đánh giá, CI
+Đã hoàn thành toàn bộ phạm vi MVP:
 
-## Kiến trúc mục tiêu
+- 3 service nghiệp vụ (S1 Account & Trial, S2 Graph & Risk, S3 Fraud Case), mỗi service có mã nguồn, dữ liệu, Dockerfile và OpenAPI riêng.
+- NGINX gateway là điểm vào duy nhất (`localhost:8080`): định tuyến, giới hạn tốc độ đăng ký, chặn `/internal/`.
+- Luồng claim S1 → S2 có timeout, circuit breaker, trạng thái `PENDING_RISK_CHECK` và retry worker.
+- RabbitMQ: outbox (S1), consumer idempotent bằng inbox (S2, S3), DLQ.
+- Giao diện React cho người dùng và quản trị viên (`apps/web`).
+- Unit test, CI (GitHub Actions), Postman 30 request, 3 thử nghiệm lỗi có số liệu (`docs/fault-tests/`).
+
+## Kiến trúc
 
 ```text
 Browser → NGINX Gateway
@@ -83,15 +69,19 @@ docker compose up --build
 - Các service tự tạo bảng và seed dữ liệu khi khởi động.
 - Biến môi trường có giá trị dev mặc định trong `docker-compose.yml`. Muốn đổi thì
   `cp .env.example .env` rồi sửa; giá trị trong `.env` được ưu tiên.
-- Mở `http://localhost:8080/api/health/account` để kiểm tra.
+- Giao diện: `http://localhost:8080` (admin mặc định: `admin@trial.local` / `Admin@123456`).
+- Kiểm tra nhanh: `http://localhost:8080/api/health/account`, `/api/health/risk`, `/api/health/case`.
 - Mã xác minh email (và SMS giả lập) hiện trong hộp thư thử nghiệm: `http://127.0.0.1:8025`.
 
-## Tài liệu thiết kế
+## Tài liệu và kiểm thử
 
-- `THIET_KE_CHOT.md` — **bản chốt v5 rút gọn (nguồn chân lý khi code)**
-- `docs/archive/` — thiết kế v2, v4 và đặc tả S3 cũ (chỉ để tham khảo)
-- `M0_CHECKLIST.md` — checklist môi trường
-- `explanations/s1-database-design.html` — tài liệu HTML thiết kế database S1
+- `THIET_KE_CHOT.md` — thiết kế chốt (nguồn chân lý khi code).
+- `docs/openapi/` — OpenAPI của 3 service (xuất bằng `scripts/export-openapi.sh`).
+- `docs/postman/` — Postman collection.
+- `docs/fault-tests/` — kết quả thử nghiệm lỗi và đánh giá bộ luật.
+- `scripts/demo.mjs` — kịch bản demo 10 cảnh (chạy `bash scripts/reset-demo.sh` trước; script này xóa dữ liệu demo).
+- `scripts/fault-tests.mjs`, `scripts/evaluate-rules.mjs`, `scripts/device-rule-tests.mjs` — thử nghiệm lỗi và đánh giá.
+- Mỗi service: `npm test`, `npm run lint`, `npm run build`.
 
 ## Ghi chú
 

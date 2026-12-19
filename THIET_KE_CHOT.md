@@ -526,4 +526,4 @@ Không đổi kiến trúc, bốn lớp rào hay 12 quy tắc nghiệp vụ. Ch�
 | Chưa làm | Container `web`, `location /` ở gateway | Làm cùng React (B7) |
 | Sửa lỗi (18/12) | S2 trả 4xx: claim hẹn thử lại sau 5 phút thay vì không bao giờ thử lại (mục 3.3, 3.5) | Trước đây claim kẹt PENDING vĩnh viễn và người dùng không xin lại được (BR-04) |
 | Sửa lỗi (18/12) | Luật 1 xét trial của thiết bị trong cả campaign, không chỉ 30 ngày (mục 4.2) | Rà soát báo cáo phát hiện: sau 30 ngày cùng thiết bị xin được trial lần hai, vi phạm BR-07. Kiểm tra bằng `scripts/device-rule-tests.mjs` |
-
+| Sửa lỗi (19/12) | Ghi sẵn `next_retry_at` ngay khi tạo claim (mục 3.3, 3.5) | Rà soát cuối: nếu S1 dừng sau khi ghi claim mà chưa kịp gọi S2, claim PENDING không có lịch hẹn nên retry worker không bao giờ nhặt lại |

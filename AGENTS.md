@@ -122,7 +122,11 @@ Mỗi bước nên có:
   - Script: `scripts/fault-tests.mjs` (kết quả `docs/fault-tests/`), `scripts/evaluate-rules.mjs`,
     `scripts/demo.mjs` (kịch bản `explanations/kich-ban-demo.md`), `scripts/reset-demo.sh` (xóa dữ liệu, hỏi y/N).
   - Bàn giao FE: `docs/ban-giao-fe.md`.
-- **Còn lại:** B7 React (người làm FE), container `web` + `location /` ở gateway, B9 báo cáo + slide.
+- **B7 xong (17–18/12)**: React `apps/web`, container `web`, `location /` ở gateway; CI chạy thêm `web`.
+- **B9 (19/12)**: báo cáo cuối kỳ `Bao_cao_cuoi_ky_BTL_SOA_Nhom1.docx` + `.pdf` (60 trang, dựng từ bản giữa kỳ
+  `Bao_cao_BTL_SOA_Nhom1_cap_nhat.docx`, thêm chương 3–6 và kết luận). Sửa nội dung thì sửa thẳng file docx trong Word,
+  cập nhật mục lục (Update field) rồi xuất lại PDF.
+- **Còn lại:** slide bảo vệ (tối đa 10 slide), tập demo và ôn vấn đáp.
 - Lưu ý: S1 chạy `prisma db push` không `--accept-data-loss`; thêm ràng buộc unique mới thì phải tự push một lần
   từ host (`ACCOUNT_DATABASE_URL=...@127.0.0.1:5432/... npx prisma db push --accept-data-loss`) sau khi kiểm tra an toàn.
 
