@@ -71,7 +71,14 @@ export function AdminCaseDetailPage() {
       setGraph(data);
     } catch (err) {
       if (activeSeq !== requestSeqRef.current) return;
+      // 404 USER_NOT_IN_GRAPH: S2 vẫn trả lời, chỉ là tài khoản chưa có trong đồ thị.
+      // Đây là "không có dữ liệu", không phải lỗi, nên hiện đồ thị rỗng và không mời thử lại.
+      if (err instanceof ApiError && err.code === 'USER_NOT_IN_GRAPH') {
+        setGraph({ nodes: [], edges: [] });
+        return;
+      }
       setGraph(null);
+      // 503/504 và lỗi mạng: lỗi hạ tầng, có thể hết sau ít phút nên hiện nút thử lại.
       if (err instanceof ApiError) {
         setGraphError(err.message);
       } else {

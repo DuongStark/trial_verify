@@ -105,6 +105,32 @@ describe('AdminCaseDetailPage', () => {
     expect(screen.getByRole('button', { name: /Lưu kết luận/i })).toBeInTheDocument();
   });
 
+  it('shows an empty graph without retry when S2 has no data for the user (404 USER_NOT_IN_GRAPH)', async () => {
+    vi.spyOn(adminApi, 'getCase').mockResolvedValue(BASE_CASE);
+    vi.spyOn(adminApi, 'getCaseGraph').mockRejectedValue(
+      new ApiError(404, 'USER_NOT_IN_GRAPH', 'Người dùng chưa có trong đồ thị'),
+    );
+
+    renderCaseDetail();
+
+    expect(await screen.findByText(/Chưa có dữ liệu đồ thị/i)).toBeInTheDocument();
+    expect(screen.queryByText(/Không tải được đồ thị/i)).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Thử tải lại đồ thị/i })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Lưu kết luận/i })).toBeInTheDocument();
+  });
+
+  it('shows a retry for 504 RISK_SERVICE_TIMEOUT like other infrastructure errors', async () => {
+    vi.spyOn(adminApi, 'getCase').mockResolvedValue(BASE_CASE);
+    vi.spyOn(adminApi, 'getCaseGraph').mockRejectedValue(
+      new ApiError(504, 'RISK_SERVICE_TIMEOUT', 'Dịch vụ Risk phản hồi quá chậm'),
+    );
+
+    renderCaseDetail();
+
+    expect(await screen.findByText(/Không tải được đồ thị/i)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Thử tải lại đồ thị/i })).toBeInTheDocument();
+  });
+
   it('disables conclusion submit while enrichmentStatus is PENDING', async () => {
     vi.spyOn(adminApi, 'getCase').mockResolvedValue({
       ...BASE_CASE,
