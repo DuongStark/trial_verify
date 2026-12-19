@@ -141,9 +141,9 @@ export function AdminLayout({ title, subtitle, actions, children }: AdminLayoutP
           </div>
           <div className="space-y-1.5 text-xs">
             {[
-              { key: 'account', label: 'S1 · Tài khoản & dùng thử', ok: health?.account },
-              { key: 'risk', label: 'S2 · Đồ thị & rủi ro', ok: health?.risk },
-              { key: 'fraudCase', label: 'S3 · Hồ sơ gian lận', ok: health?.fraudCase },
+              { key: 'account', label: 'S1 · Tài khoản', ok: health?.account },
+              { key: 'risk', label: 'S2 · Đồ thị rủi ro', ok: health?.risk },
+              { key: 'fraudCase', label: 'S3 · Hồ sơ', ok: health?.fraudCase },
             ].map((svc) => (
               <div key={svc.key} className="flex items-center justify-between">
                 <span className="text-[#425466]">{svc.label}</span>

@@ -90,7 +90,7 @@ export function OtpInput({
 
   return (
     <div>
-      <div className="flex w-full items-center justify-between gap-1.5 sm:gap-2.5">
+      <div className="flex w-full max-w-[22rem] items-center justify-between gap-1.5 sm:gap-2.5">
         {digits.map((digit, index) => (
           <input
             key={index}
