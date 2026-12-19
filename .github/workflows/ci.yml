@@ -1,4 +1,4 @@
-# CI: mỗi lần push / mở PR, chạy lint + unit test + build cho cả 3 service.
+# CI: mỗi lần push / mở PR, chạy lint + unit test + build cho cả 3 service và giao diện web.
 name: CI
 
 on:
@@ -12,7 +12,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        service: [account-trial-service, graph-risk-service, fraud-case-service]
+        service: [account-trial-service, graph-risk-service, fraud-case-service, web]
     defaults:
       run:
         working-directory: apps/${{ matrix.service }}
