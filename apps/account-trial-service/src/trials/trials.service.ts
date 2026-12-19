@@ -132,6 +132,9 @@ export class TrialsService {
           idempotencyKey: key,
           visitorId: dto.visitorId ?? null,
           clientIp,
+          // Hẹn sẵn cho retry worker: nếu S1 dừng trước khi gọi xong S2,
+          // claim vẫn được nhặt lại thay vì kẹt PENDING mãi.
+          nextRetryAt: new Date(Date.now() + RETRY_DELAY_MS),
         },
         select: { claimId: true },
       });

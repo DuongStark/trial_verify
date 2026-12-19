@@ -103,6 +103,7 @@ describe('TrialsService', () => {
           idempotencyKey: 'key-1',
           visitorId: 'visitor-1',
           clientIp: '10.0.0.1',
+          nextRetryAt: expect.any(Date),
         },
         select: { claimId: true },
       });
