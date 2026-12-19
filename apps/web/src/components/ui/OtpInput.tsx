@@ -90,7 +90,7 @@ export function OtpInput({
 
   return (
     <div>
-      <div className="flex items-center justify-between gap-2 sm:gap-2.5">
+      <div className="flex w-full items-center justify-between gap-1.5 sm:gap-2.5">
         {digits.map((digit, index) => (
           <input
             key={index}
@@ -107,7 +107,8 @@ export function OtpInput({
             onChange={(e) => handleChange(index, e.target.value)}
             onKeyDown={(e) => handleKeyDown(index, e)}
             onPaste={handlePaste}
-            className={`h-12 w-11 sm:h-13 sm:w-12 rounded-lg border bg-white text-center font-mono text-lg font-semibold text-[#0A2540] tabular-nums shadow-2xs transition focus:outline-none focus:ring-2 disabled:bg-[#F7FAFC] disabled:text-[#697386] ${
+            aria-invalid={error ? true : undefined}
+            className={`h-12 min-w-0 flex-1 max-w-12 sm:h-13 rounded-lg border bg-white text-center font-mono text-lg font-semibold text-[#0A2540] tabular-nums shadow-2xs transition focus:outline-none focus:ring-2 disabled:bg-[#F7FAFC] disabled:text-[#697386] ${
               error
                 ? 'border-[#DF1B41] focus:border-[#DF1B41] focus:ring-[#DF1B41]/20'
                 : 'border-[#E3E8EE] hover:border-[#CBD5E1] focus:border-[#635BFF] focus:ring-[#635BFF]/20'
