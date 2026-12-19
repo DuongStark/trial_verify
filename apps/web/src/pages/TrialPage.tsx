@@ -189,6 +189,9 @@ export function TrialPage({ pollIntervalMs = 3000 }: TrialPageProps) {
     }
   };
 
+  const campaignName = (campaignId: string) =>
+    campaigns.find((c) => c.campaignId === campaignId)?.name ?? campaignId;
+
   const remainingDays = calcRemainingDays(latestClaim?.expiresAt);
   const durationDays = activeCampaign?.durationDays ?? 7;
   const progressPct = Math.min(100, Math.max(0, Math.round((remainingDays / durationDays) * 100)));
@@ -327,8 +330,8 @@ export function TrialPage({ pollIntervalMs = 3000 }: TrialPageProps) {
           <Card className="p-6 sm:p-8">
             <div className="flex flex-wrap items-center justify-between gap-3 pb-5 border-b border-[#E3E8EE]">
               <div>
-                <p className="text-xs font-medium uppercase tracking-wider text-[#697386]">
-                  Chiến dịch {latestClaim.campaignId}
+                <p className="text-xs font-medium text-[#697386]">
+                  {campaignName(latestClaim.campaignId)}
                 </p>
                 <h2 className="mt-1 text-lg font-bold text-[#0A2540]">
                   Trạng thái gói dùng thử của bạn
@@ -345,11 +348,13 @@ export function TrialPage({ pollIntervalMs = 3000 }: TrialPageProps) {
                     strokeWidth={1.75}
                   />
                   <div>
-                    <p className="text-sm font-semibold text-[#78350F]">{latestClaim.message}</p>
+                    <p className="text-sm font-semibold text-[#78350F]">
+                      Đang kiểm tra điều kiện dùng thử
+                    </p>
                     <p className="mt-1 text-xs text-[#92400E]">
                       {pollTimedOut
-                        ? 'Quá trình kiểm tra lâu hơn dự kiến. Bạn có thể bấm làm mới để kiểm tra lại.'
-                        : 'Trang sẽ tự động cập nhật ngay khi có kết quả (mỗi 3 giây).'}
+                        ? 'Việc kiểm tra lâu hơn thường lệ. Bạn có thể bấm "Kiểm tra lại" hoặc quay lại sau ít phút.'
+                        : 'Trang sẽ tự cập nhật khi có kết quả, thường chỉ sau vài giây.'}
                     </p>
                   </div>
                 </div>
@@ -365,8 +370,7 @@ export function TrialPage({ pollIntervalMs = 3000 }: TrialPageProps) {
             )}
 
             {latestClaim.status === 'VERIFY_REQUIRED' && (
-              <div className="mt-5">
-                <p className="text-sm text-[#425466]">{latestClaim.message}</p>
+              <div className="mt-1">
                 {!modalOpen && (
                   <PhoneVerifyPanel
                     claimId={latestClaim.claimId}
@@ -388,7 +392,9 @@ export function TrialPage({ pollIntervalMs = 3000 }: TrialPageProps) {
                     <p className="text-sm font-semibold text-[#064E3B]">
                       Đang dùng thử đến {formatDateTime(latestClaim.expiresAt)}
                     </p>
-                    <p className="mt-1 text-xs text-[#065F46]">{latestClaim.message}</p>
+                    <p className="mt-1 text-xs text-[#065F46]">
+                      Bạn có thể dùng toàn bộ tính năng Premium đến hết thời hạn.
+                    </p>
                   </div>
                 </div>
 
@@ -427,9 +433,6 @@ export function TrialPage({ pollIntervalMs = 3000 }: TrialPageProps) {
                 <Info className="mt-0.5 h-5 w-5 text-[#425466] shrink-0" strokeWidth={1.75} />
                 <div>
                   <p className="text-sm font-medium text-[#0A2540]">{latestClaim.message}</p>
-                  <p className="mt-1.5 text-xs text-[#697386]">
-                    Tài khoản của bạn vẫn hoạt động bình thường với các tính năng tiêu chuẩn.
-                  </p>
                 </div>
               </div>
             )}
@@ -461,7 +464,7 @@ export function TrialPage({ pollIntervalMs = 3000 }: TrialPageProps) {
                         {formatShortId(claim.claimId)}
                       </td>
                       <td className="px-5 py-3.5 text-xs font-medium text-[#0A2540]">
-                        {claim.campaignId}
+                        {campaignName(claim.campaignId)}
                       </td>
                       <td className="px-5 py-3.5 text-xs text-[#425466] tabular-nums">
                         {formatDateTime(claim.requestedAt)}
@@ -485,6 +488,7 @@ export function TrialPage({ pollIntervalMs = 3000 }: TrialPageProps) {
           submitting={claiming}
           claim={latestClaim}
           durationDays={durationDays}
+          campaignName={latestClaim ? campaignName(latestClaim.campaignId) : ''}
           pollTimedOut={pollTimedOut}
           onClose={() => setModalOpen(false)}
           onRefreshClaim={refreshSingleClaim}

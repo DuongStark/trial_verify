@@ -20,6 +20,7 @@ interface ClaimResultModalProps {
   submitting: boolean;
   claim: TrialClaim | null;
   durationDays: number;
+  campaignName: string;
   pollTimedOut: boolean;
   onClose: () => void;
   onRefreshClaim: (claimId: string) => Promise<void>;
@@ -31,6 +32,7 @@ export function ClaimResultModal({
   submitting,
   claim,
   durationDays,
+  campaignName,
   pollTimedOut,
   onClose,
   onRefreshClaim,
@@ -73,11 +75,10 @@ export function ClaimResultModal({
           <h2 className="mt-3 text-lg font-bold tracking-tight text-[#0A2540]">
             Đang kiểm tra điều kiện dùng thử
           </h2>
-          <p className="mt-2 text-sm text-[#425466] leading-relaxed">{claim.message}</p>
-          <p className="mt-2 text-xs text-[#697386]">
+          <p className="mt-2 text-sm text-[#425466] leading-relaxed">
             {pollTimedOut
-              ? 'Quá trình xử lý lâu hơn dự kiến. Bạn có thể bấm kiểm tra lại hoặc đóng hộp thoại để theo dõi sau.'
-              : 'Kết quả sẽ tự động cập nhật ngay trong hộp thoại này sau vài giây.'}
+              ? 'Việc kiểm tra lâu hơn thường lệ. Bạn có thể bấm "Kiểm tra lại" hoặc đóng hộp thoại và xem kết quả trên trang sau.'
+              : 'Kết quả sẽ hiện ngay tại đây, thường chỉ sau vài giây.'}
           </p>
 
           <div className="mt-6 flex items-center justify-center gap-2.5">
@@ -119,7 +120,7 @@ export function ClaimResultModal({
                   <Sparkles className="h-3.5 w-3.5 text-[#635BFF]" strokeWidth={1.75} />
                   Gói áp dụng
                 </span>
-                <span className="font-semibold text-[#0A2540]">{claim.campaignId}</span>
+                <span className="font-semibold text-[#0A2540]">{campaignName}</span>
               </div>
               <div className="flex items-center justify-between">
                 <span className="flex items-center gap-1.5 text-[#697386]">
@@ -156,15 +157,17 @@ export function ClaimResultModal({
               <ShieldCheck className="h-6 w-6" strokeWidth={1.75} />
             </div>
             <div>
-              <ClaimStatusBadge status={claim.status} />
-              <h2 className="mt-2 text-lg font-bold tracking-tight text-[#0A2540]">
+              <h2 className="text-lg font-bold tracking-tight text-[#0A2540]">
                 Cần xác minh số điện thoại
               </h2>
-              <p className="mt-1 text-xs text-[#425466] leading-relaxed">{claim.message}</p>
+              <p className="mt-1 text-xs text-[#425466] leading-relaxed">
+                Nhập số điện thoại, rồi nhập mã 6 số gửi qua SMS. Bước này chỉ mất khoảng 1 phút.
+              </p>
             </div>
           </div>
 
           <PhoneVerifyPanel
+            showHeader={false}
             claimId={claim.claimId}
             onClaimUpdated={onClaimUpdated}
             onReloadClaim={() => onRefreshClaim(claim.claimId)}
@@ -191,9 +194,6 @@ export function ClaimResultModal({
             Thông báo trạng thái dùng thử
           </h2>
           <p className="mt-2 text-sm text-[#0A2540] leading-relaxed">{claim.message}</p>
-          <p className="mt-2 text-xs text-[#697386] leading-relaxed">
-            Tài khoản của bạn vẫn hoạt động bình thường với đầy đủ các tính năng tiêu chuẩn.
-          </p>
 
           <Button variant="secondary" size="lg" onClick={onClose} className="mt-6 w-full">
             Đã hiểu

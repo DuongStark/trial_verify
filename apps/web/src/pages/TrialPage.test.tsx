@@ -119,7 +119,7 @@ describe('TrialPage', () => {
     );
 
     expect(
-      await screen.findByText('Hệ thống đang kiểm tra yêu cầu của bạn'),
+      await screen.findByText('Đang kiểm tra điều kiện dùng thử'),
     ).toBeInTheDocument();
 
     await waitFor(() => {
@@ -277,7 +277,7 @@ describe('TrialPage', () => {
     await user.click(await screen.findByRole('button', { name: /Nhận gói dùng thử/i }));
 
     const dialog = await screen.findByRole('dialog');
-    expect(within(dialog).getByText('Đang thẩm định yêu cầu dùng thử của bạn')).toBeInTheDocument();
+    expect(within(dialog).getByText('Đang kiểm tra điều kiện dùng thử')).toBeInTheDocument();
 
     await waitFor(() => {
       expect(within(dialog).getByText(/Kích hoạt gói dùng thử thành công/i)).toBeInTheDocument();
