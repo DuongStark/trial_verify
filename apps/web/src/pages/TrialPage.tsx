@@ -3,7 +3,6 @@ import { Link, useNavigate } from 'react-router-dom';
 import {
   CheckCircle2,
   Clock,
-  Fingerprint,
   Info,
   Loader2,
   LogOut,
@@ -39,7 +38,6 @@ export function TrialPage({ pollIntervalMs = 3000 }: TrialPageProps) {
   const [claims, setClaims] = useState<TrialClaim[]>([]);
   const [loading, setLoading] = useState(true);
   const [visitorId, setVisitorId] = useState<string | undefined>(undefined);
-  const [fpReady, setFpReady] = useState(false);
 
   const [claiming, setClaiming] = useState(false);
   const [modalOpen, setModalOpen] = useState(false);
@@ -71,9 +69,7 @@ export function TrialPage({ pollIntervalMs = 3000 }: TrialPageProps) {
 
   useEffect(() => {
     void loadData();
-    getVisitorId()
-      .then((id) => setVisitorId(id))
-      .finally(() => setFpReady(true));
+    void getVisitorId().then((id) => setVisitorId(id));
   }, [loadData]);
 
   const activeCampaign = useMemo(
@@ -252,12 +248,6 @@ export function TrialPage({ pollIntervalMs = 3000 }: TrialPageProps) {
               Kích hoạt trải nghiệm đầy đủ tính năng và theo dõi trạng thái ngay tại đây.
             </p>
           </div>
-          {fpReady && (
-            <span className="inline-flex items-center gap-1.5 text-xs text-[#697386]">
-              <Fingerprint className="h-3.5 w-3.5 text-[#635BFF]" strokeWidth={1.75} />
-              {visitorId ? 'Đã nhận diện thiết bị' : 'Chế độ trình duyệt hạn chế vân tay'}
-            </span>
-          )}
         </div>
 
         {errorMessage && <Alert variant="error">{errorMessage}</Alert>}

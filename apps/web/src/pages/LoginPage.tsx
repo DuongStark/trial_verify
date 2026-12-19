@@ -46,7 +46,7 @@ export function LoginPage() {
   return (
     <AuthSplitLayout
       title="Đăng nhập vào VeriTrial"
-      subtitle="Quản lý gói dùng thử Premium hoặc truy cập bảng điều khiển Radar."
+      subtitle="Đăng nhập để nhận và theo dõi gói dùng thử Premium."
       footer={
         <p className="text-center text-sm text-[#425466]">
           Chưa có tài khoản?{' '}

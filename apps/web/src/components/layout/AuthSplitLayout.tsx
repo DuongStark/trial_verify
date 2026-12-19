@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { Network, ShieldCheck, Zap } from 'lucide-react';
+import { Gift, ShieldCheck, Zap } from 'lucide-react';
 
 interface AuthSplitLayoutProps {
   title: string;
@@ -19,10 +19,7 @@ export function AuthSplitLayout({ title, subtitle, children, footer }: AuthSplit
             alt="VeriTrial"
             className="h-8 w-8 rounded-lg object-cover border border-[#E3E8EE]"
           />
-          <div className="flex items-baseline gap-1.5">
-            <span className="text-base font-bold tracking-tight text-[#0A2540]">VeriTrial</span>
-            <span className="text-xs font-medium text-[#635BFF]">Radar</span>
-          </div>
+          <span className="text-base font-bold tracking-tight text-[#0A2540]">VeriTrial</span>
         </div>
 
         <div className="mx-auto w-full max-w-sm py-10">
@@ -32,9 +29,7 @@ export function AuthSplitLayout({ title, subtitle, children, footer }: AuthSplit
           {footer && <div className="mt-6 pt-6 border-t border-[#E3E8EE]">{footer}</div>}
         </div>
 
-        <p className="text-xs text-[#697386]">
-          VeriTrial SOA Platform — Bảo vệ tài nguyên dùng thử hoàn toàn tự động
-        </p>
+        <p className="text-xs text-[#697386]">VeriTrial 2026</p>
       </div>
 
       {/* Right: Deep Stripe Navy visual showcase */}
@@ -50,15 +45,15 @@ export function AuthSplitLayout({ title, subtitle, children, footer }: AuthSplit
 
         <div className="relative z-10 max-w-lg">
           <span className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/8 px-3 py-1 text-xs font-medium text-[#A5B4FC] backdrop-blur-xs">
-            <ShieldCheck className="h-3.5 w-3.5 text-[#38BDF8]" strokeWidth={1.75} />
-            Hệ thống chống lạm dụng đa tài khoản
+            <Gift className="h-3.5 w-3.5 text-[#38BDF8]" strokeWidth={1.75} />
+            Dùng thử Premium miễn phí
           </span>
           <h2 className="mt-4 text-3xl font-semibold tracking-tight leading-tight text-white">
-            Trải nghiệm mượt cho người dùng thật, chặn đứng gian lận theo thời gian thực.
+            Dùng thử Premium 7 ngày, kích hoạt chỉ trong vài giây.
           </h2>
           <p className="mt-3 text-sm text-slate-300 leading-relaxed">
-            Kiến trúc 3 microservice tách biệt kết hợp dấu vân tay thiết bị, đồ thị Neo4j và
-            xác minh đa lớp giúp ra quyết định hoàn toàn tự động trong tích tắc.
+            Tạo tài khoản bằng email của bạn, xác minh một lần và bắt đầu dùng ngay. Không cần
+            thẻ thanh toán.
           </p>
         </div>
 
@@ -66,7 +61,7 @@ export function AuthSplitLayout({ title, subtitle, children, footer }: AuthSplit
           <div className="relative w-full max-w-sm rounded-2xl border border-white/12 bg-white/5 p-3 shadow-2xl backdrop-blur-sm">
             <img
               src="/assets/auth-hero-shield.png"
-              alt="Minh họa hệ thống phòng vệ VeriTrial Radar"
+              alt=""
               className="w-full h-72 object-cover rounded-xl"
             />
           </div>
@@ -75,29 +70,29 @@ export function AuthSplitLayout({ title, subtitle, children, footer }: AuthSplit
         <div className="relative z-10 grid grid-cols-3 gap-4 border-t border-white/10 pt-6">
           <div>
             <div className="flex items-center gap-1.5 text-xs font-semibold text-white">
-              <ShieldCheck className="h-4 w-4 text-[#38BDF8]" strokeWidth={1.75} />
-              4 lớp bảo vệ
+              <Gift className="h-4 w-4 text-[#38BDF8]" strokeWidth={1.75} />
+              Miễn phí 7 ngày
             </div>
             <p className="mt-1 text-xs text-slate-400">
-              Email thật, dấu vân tay máy, OTP điện thoại và ẩn lý do.
+              Không cần thẻ, tự hết hạn và không phát sinh phí.
             </p>
           </div>
           <div>
             <div className="flex items-center gap-1.5 text-xs font-semibold text-white">
-              <Network className="h-4 w-4 text-[#A5B4FC]" strokeWidth={1.75} />
-              Đồ thị Neo4j
+              <Zap className="h-4 w-4 text-[#A5B4FC]" strokeWidth={1.75} />
+              Kích hoạt tự động
             </div>
             <p className="mt-1 text-xs text-slate-400">
-              Truy vết liên kết User–Device–IP tức thì cho quản trị viên.
+              Không phải chờ ai duyệt, có kết quả sau vài giây.
             </p>
           </div>
           <div>
             <div className="flex items-center gap-1.5 text-xs font-semibold text-white">
-              <Zap className="h-4 w-4 text-[#34D399]" strokeWidth={1.75} />
-              Tự động 100%
+              <ShieldCheck className="h-4 w-4 text-[#34D399]" strokeWidth={1.75} />
+              Công bằng cho mọi người
             </div>
             <p className="mt-1 text-xs text-slate-400">
-              Quyết định dùng thử tự động, không cần duyệt thủ công.
+              Mỗi người một lượt dùng thử.
             </p>
           </div>
         </div>
