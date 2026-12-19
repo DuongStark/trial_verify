@@ -128,7 +128,7 @@ export function AdminDashboardPage() {
       }
     >
       <div className="space-y-6">
-        {errorMessage && <Alert variant="error">{errorMessage}</Alert>}
+        {errorMessage && overview && <Alert variant="error">{errorMessage}</Alert>}
 
         {loading ? (
           <Card className="p-12 flex items-center justify-center gap-3 text-sm text-[#425466]">
@@ -141,7 +141,7 @@ export function AdminDashboardPage() {
               Chưa thể hiển thị dữ liệu tổng quan
             </p>
             <p className="text-xs text-[#697386]">
-              Vui lòng kiểm tra dịch vụ S3 (hồ sơ gian lận) rồi thử lại.
+              {errorMessage ?? 'Vui lòng kiểm tra dịch vụ S3 (hồ sơ gian lận) rồi thử lại.'}
             </p>
             <div>
               <Button
@@ -158,7 +158,7 @@ export function AdminDashboardPage() {
         ) : (
           <>
             {/* Row 1: 4 Stripe KPI Cards */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+            <div className="grid grid-cols-2 xl:grid-cols-4 gap-3 sm:gap-4">
               <Card className="p-5">
                 <div className="flex items-center justify-between text-xs font-medium text-[#697386]">
                   <span>Tổng hồ sơ</span>
@@ -200,10 +200,12 @@ export function AdminDashboardPage() {
                   <Percent className="h-4 w-4 text-[#0E9F6E]" strokeWidth={1.75} />
                 </div>
                 <p className="mt-3 text-3xl font-bold tracking-tight text-[#0A2540] tabular-nums">
-                  {formatPercent(overview.falsePositiveRate)}
+                  {totalConcluded > 0 ? formatPercent(overview.falsePositiveRate) : '—'}
                 </p>
                 <p className="mt-1 text-xs text-[#697386] tabular-nums">
-                  {overview.concluded.falsePositive} / {totalConcluded} hồ sơ đã kết luận
+                  {totalConcluded > 0
+                    ? `${overview.concluded.falsePositive} / ${totalConcluded} hồ sơ đã kết luận`
+                    : 'Chưa có hồ sơ nào được kết luận'}
                 </p>
               </Card>
             </div>
@@ -258,45 +260,51 @@ export function AdminDashboardPage() {
                   title="Phân bổ theo loại hồ sơ"
                   subtitle="Số lượng hồ sơ phát sinh từ từng nhánh chính sách tự động"
                 />
-                <div className="p-5 h-64">
-                  <ResponsiveContainer width="100%" height="100%">
-                    <BarChart
-                      data={typeChartData}
-                      layout="vertical"
-                      margin={{ top: 4, right: 20, left: 10, bottom: 4 }}
-                    >
-                      <CartesianGrid strokeDasharray="3 3" stroke="#E3E8EE" horizontal={false} />
-                      <XAxis
-                        type="number"
-                        allowDecimals={false}
-                        tick={{ fontSize: 12, fill: '#697386' }}
-                        axisLine={{ stroke: '#E3E8EE' }}
-                        tickLine={false}
-                      />
-                      <YAxis
-                        type="category"
-                        dataKey="name"
-                        width={150}
-                        tick={{ fontSize: 12, fill: '#0A2540' }}
-                        axisLine={false}
-                        tickLine={false}
-                      />
-                      <Tooltip
-                        cursor={{ fill: '#F6F9FC' }}
-                        contentStyle={{
-                          borderRadius: '8px',
-                          borderColor: '#E3E8EE',
-                          fontSize: '12px',
-                        }}
-                      />
-                      <Bar dataKey="count" name="Hồ sơ" radius={[0, 6, 6, 0]} barSize={24}>
-                        {typeChartData.map((entry) => (
-                          <Cell key={entry.name} fill={entry.color} />
-                        ))}
-                      </Bar>
-                    </BarChart>
-                  </ResponsiveContainer>
-                </div>
+                {overview.totalCases === 0 ? (
+                  <div className="h-64 flex items-center justify-center p-5 text-sm text-[#697386]">
+                    Chưa có hồ sơ nào để thống kê.
+                  </div>
+                ) : (
+                  <div className="p-5 h-64">
+                    <ResponsiveContainer width="100%" height="100%">
+                      <BarChart
+                        data={typeChartData}
+                        layout="vertical"
+                        margin={{ top: 4, right: 20, left: 10, bottom: 4 }}
+                      >
+                        <CartesianGrid strokeDasharray="3 3" stroke="#E3E8EE" horizontal={false} />
+                        <XAxis
+                          type="number"
+                          allowDecimals={false}
+                          tick={{ fontSize: 12, fill: '#697386' }}
+                          axisLine={{ stroke: '#E3E8EE' }}
+                          tickLine={false}
+                        />
+                        <YAxis
+                          type="category"
+                          dataKey="name"
+                          width={150}
+                          tick={{ fontSize: 12, fill: '#0A2540' }}
+                          axisLine={false}
+                          tickLine={false}
+                        />
+                        <Tooltip
+                          cursor={{ fill: '#F6F9FC' }}
+                          contentStyle={{
+                            borderRadius: '8px',
+                            borderColor: '#E3E8EE',
+                            fontSize: '12px',
+                          }}
+                        />
+                        <Bar dataKey="count" name="Hồ sơ" radius={[0, 6, 6, 0]} barSize={24}>
+                          {typeChartData.map((entry) => (
+                            <Cell key={entry.name} fill={entry.color} />
+                          ))}
+                        </Bar>
+                      </BarChart>
+                    </ResponsiveContainer>
+                  </div>
+                )}
               </Card>
 
               <Card className="lg:col-span-5">
@@ -305,33 +313,39 @@ export function AdminDashboardPage() {
                   subtitle="Tỷ trọng giữa gian lận thật, từ chối oan và hồ sơ đang mở"
                 />
                 <div className="p-5 flex flex-col sm:flex-row items-center gap-4">
-                  <div className="h-52 w-full sm:w-52 shrink-0">
-                    <ResponsiveContainer width="100%" height="100%">
-                      <PieChart>
-                        <Pie
-                          data={conclusionChartData}
-                          dataKey="value"
-                          nameKey="name"
-                          cx="50%"
-                          cy="50%"
-                          innerRadius={48}
-                          outerRadius={76}
-                          paddingAngle={2}
-                        >
-                          {conclusionChartData.map((entry) => (
-                            <Cell key={entry.name} fill={entry.color} />
-                          ))}
-                        </Pie>
-                        <Tooltip
-                          contentStyle={{
-                            borderRadius: '8px',
-                            borderColor: '#E3E8EE',
-                            fontSize: '12px',
-                          }}
-                        />
-                      </PieChart>
-                    </ResponsiveContainer>
-                  </div>
+                  {overview.totalCases === 0 ? (
+                    <div className="h-44 w-44 shrink-0 flex items-center justify-center rounded-full border-[14px] border-[#EFF3F9] text-xs text-[#697386]">
+                      Chưa có dữ liệu
+                    </div>
+                  ) : (
+                    <div className="h-52 w-full sm:w-52 shrink-0">
+                      <ResponsiveContainer width="100%" height="100%">
+                        <PieChart>
+                          <Pie
+                            data={conclusionChartData}
+                            dataKey="value"
+                            nameKey="name"
+                            cx="50%"
+                            cy="50%"
+                            innerRadius={48}
+                            outerRadius={76}
+                            paddingAngle={2}
+                          >
+                            {conclusionChartData.map((entry) => (
+                              <Cell key={entry.name} fill={entry.color} />
+                            ))}
+                          </Pie>
+                          <Tooltip
+                            contentStyle={{
+                              borderRadius: '8px',
+                              borderColor: '#E3E8EE',
+                              fontSize: '12px',
+                            }}
+                          />
+                        </PieChart>
+                      </ResponsiveContainer>
+                    </div>
+                  )}
                   <div className="flex-1 w-full space-y-3">
                     {conclusionChartData.map((entry) => (
                       <div
@@ -377,105 +391,105 @@ export function AdminDashboardPage() {
                 </div>
               ) : (
                 <>
-                <div className="hidden md:block overflow-x-auto">
-                  <table className="w-full text-left text-sm">
-                    <thead>
-                      <tr className="border-b border-[#E3E8EE] bg-[#F7FAFC] text-xs font-semibold text-[#697386]">
-                        <th className="px-5 py-3">Ưu tiên</th>
-                        <th className="px-5 py-3">Mã hồ sơ</th>
-                        <th className="px-5 py-3">Loại</th>
-                        <th className="px-5 py-3">Tín hiệu rủi ro</th>
-                        <th className="px-5 py-3">Bổ sung</th>
-                        <th className="px-5 py-3">Trạng thái</th>
-                        <th className="px-5 py-3">Tạo lúc</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-[#E3E8EE]">
-                      {openCases.map((item) => (
-                        <tr
-                          key={item.caseId}
-                          onClick={() => navigate(`/admin/cases/${item.caseId}`)}
-                          className="hover:bg-[#F7FAFC] transition cursor-pointer"
-                        >
-                          <td className="px-5 py-3.5">
-                            <SeverityBadge severity={item.severity} />
-                          </td>
-                          <td className="px-5 py-3.5">
-                            <Link
-                              to={`/admin/cases/${item.caseId}`}
-                              onClick={(e) => e.stopPropagation()}
-                              aria-label={`Mở hồ sơ ${formatShortId(item.caseId)}`}
-                              className="rounded font-mono text-xs font-semibold text-[#635BFF] hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-[#635BFF]/40"
-                            >
-                              {formatShortId(item.caseId)}
-                            </Link>
-                          </td>
-                          <td className="px-5 py-3.5 text-xs text-[#0A2540]">
-                            {CASE_TYPE_LABELS[item.caseType]}
-                          </td>
-                          <td className="px-5 py-3.5 text-xs text-[#425466]">
-                            {item.reasons.length > 0 ? (
-                              <span className="inline-flex items-center gap-1">
-                                <AlertTriangle
-                                  className="h-3.5 w-3.5 text-[#D97706] shrink-0"
-                                  strokeWidth={1.75}
-                                />
-                                {translateReason(item.reasons[0])}
-                                {item.reasons.length > 1 && (
-                                  <span className="text-[#697386]">
-                                    +{item.reasons.length - 1}
-                                  </span>
-                                )}
-                              </span>
-                            ) : (
-                              '—'
-                            )}
-                          </td>
-                          <td className="px-5 py-3.5">
-                            <EnrichmentBadge status={item.enrichmentStatus} />
-                          </td>
-                          <td className="px-5 py-3.5">
-                            <CaseStatusBadge status={item.status} conclusion={item.conclusion} />
-                          </td>
-                          <td className="px-5 py-3.5 text-xs text-[#697386] tabular-nums">
-                            {formatDateTime(item.createdAt)}
-                          </td>
+                  <div className="hidden md:block overflow-x-auto">
+                    <table className="w-full text-left text-sm">
+                      <thead>
+                        <tr className="border-b border-[#E3E8EE] bg-[#F7FAFC] text-xs font-semibold text-[#697386]">
+                          <th className="px-5 py-3">Ưu tiên</th>
+                          <th className="px-5 py-3">Mã hồ sơ</th>
+                          <th className="px-5 py-3">Loại</th>
+                          <th className="px-5 py-3">Tín hiệu rủi ro</th>
+                          <th className="px-5 py-3">Bổ sung</th>
+                          <th className="px-5 py-3">Trạng thái</th>
+                          <th className="px-5 py-3">Tạo lúc</th>
                         </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-                <ul className="md:hidden divide-y divide-[#E3E8EE]">
-                  {openCases.map((item) => (
-                    <li key={item.caseId}>
-                      <Link
-                        to={`/admin/cases/${item.caseId}`}
-                        className="block px-5 py-4 space-y-1.5 hover:bg-[#F7FAFC] focus:outline-none focus-visible:bg-[#F7FAFC]"
-                      >
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="flex items-center gap-2">
-                            <SeverityBadge severity={item.severity} />
-                            <span className="font-mono text-xs font-semibold text-[#635BFF]">
-                              {formatShortId(item.caseId)}
+                      </thead>
+                      <tbody className="divide-y divide-[#E3E8EE]">
+                        {openCases.map((item) => (
+                          <tr
+                            key={item.caseId}
+                            onClick={() => navigate(`/admin/cases/${item.caseId}`)}
+                            className="hover:bg-[#F7FAFC] transition cursor-pointer"
+                          >
+                            <td className="px-5 py-3.5">
+                              <SeverityBadge severity={item.severity} />
+                            </td>
+                            <td className="px-5 py-3.5">
+                              <Link
+                                to={`/admin/cases/${item.caseId}`}
+                                onClick={(e) => e.stopPropagation()}
+                                aria-label={`Mở hồ sơ ${formatShortId(item.caseId)}`}
+                                className="rounded font-mono text-xs font-semibold text-[#635BFF] hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-[#635BFF]/40"
+                              >
+                                {formatShortId(item.caseId)}
+                              </Link>
+                            </td>
+                            <td className="px-5 py-3.5 text-xs text-[#0A2540]">
+                              {CASE_TYPE_LABELS[item.caseType]}
+                            </td>
+                            <td className="px-5 py-3.5 text-xs text-[#425466]">
+                              {item.reasons.length > 0 ? (
+                                <span className="inline-flex items-center gap-1">
+                                  <AlertTriangle
+                                    className="h-3.5 w-3.5 text-[#D97706] shrink-0"
+                                    strokeWidth={1.75}
+                                  />
+                                  {translateReason(item.reasons[0])}
+                                  {item.reasons.length > 1 && (
+                                    <span className="text-[#697386]">
+                                      +{item.reasons.length - 1}
+                                    </span>
+                                  )}
+                                </span>
+                              ) : (
+                                '—'
+                              )}
+                            </td>
+                            <td className="px-5 py-3.5">
+                              <EnrichmentBadge status={item.enrichmentStatus} />
+                            </td>
+                            <td className="px-5 py-3.5">
+                              <CaseStatusBadge status={item.status} conclusion={item.conclusion} />
+                            </td>
+                            <td className="px-5 py-3.5 text-xs text-[#697386] tabular-nums">
+                              {formatDateTime(item.createdAt)}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                  <ul className="md:hidden divide-y divide-[#E3E8EE]">
+                    {openCases.map((item) => (
+                      <li key={item.caseId}>
+                        <Link
+                          to={`/admin/cases/${item.caseId}`}
+                          className="block px-5 py-4 space-y-1.5 hover:bg-[#F7FAFC] focus:outline-none focus-visible:bg-[#F7FAFC]"
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="flex items-center gap-2">
+                              <SeverityBadge severity={item.severity} />
+                              <span className="font-mono text-xs font-semibold text-[#635BFF]">
+                                {formatShortId(item.caseId)}
+                              </span>
                             </span>
-                          </span>
-                          <EnrichmentBadge status={item.enrichmentStatus} />
-                        </div>
-                        <p className="text-sm font-medium text-[#0A2540]">
-                          {CASE_TYPE_LABELS[item.caseType]}
-                        </p>
-                        {item.reasons.length > 0 && (
-                          <p className="text-xs text-[#425466]">
-                            {item.reasons.map(translateReason).join(' · ')}
+                            <EnrichmentBadge status={item.enrichmentStatus} />
+                          </div>
+                          <p className="text-sm font-medium text-[#0A2540]">
+                            {CASE_TYPE_LABELS[item.caseType]}
                           </p>
-                        )}
-                        <p className="text-xs text-[#697386] tabular-nums">
-                          {formatDateTime(item.createdAt)}
-                        </p>
-                      </Link>
-                    </li>
-                  ))}
-                </ul>
+                          {item.reasons.length > 0 && (
+                            <p className="text-xs text-[#425466]">
+                              {item.reasons.map(translateReason).join(' · ')}
+                            </p>
+                          )}
+                          <p className="text-xs text-[#697386] tabular-nums">
+                            {formatDateTime(item.createdAt)}
+                          </p>
+                        </Link>
+                      </li>
+                    ))}
+                  </ul>
                 </>
               )}
             </Card>
