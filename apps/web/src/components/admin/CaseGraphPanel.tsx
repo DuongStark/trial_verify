@@ -59,7 +59,7 @@ export function CaseGraphPanel({
   const containerRef = useRef<HTMLDivElement | null>(null);
   const cyRef = useRef<Core | null>(null);
 
-  const [layoutMode, setLayoutMode] = useState<'cose' | 'concentric'>('cose');
+  const [layoutMode, setLayoutMode] = useState<'cose' | 'concentric'>('concentric');
   const [selectedNode, setSelectedNode] = useState<SelectedNodeInfo | null>(null);
 
   useEffect(() => {
@@ -136,6 +136,7 @@ export function CaseGraphPanel({
               'background-color': '#4F46E5',
               'border-width': 4,
               'border-color': '#0A2540',
+              'z-index': 10,
             },
           },
           {
@@ -177,21 +178,29 @@ export function CaseGraphPanel({
             },
           },
         ],
-        layout:
-          layoutMode === 'concentric'
-            ? {
-                name: 'concentric',
-                padding: 40,
-                minNodeSpacing: 60,
-              }
-            : {
-                name: 'cose',
-                animate: false,
-                padding: 48,
-                nodeRepulsion: () => 12000,
-                idealEdgeLength: () => 110,
-              },
+        layout: { name: 'grid' },
       });
+
+      const focalNode = cy.nodes('[isFocal = "yes"]');
+      const layoutOptions =
+        layoutMode === 'concentric' && focalNode.nonempty()
+          ? {
+              // Xếp theo tầng: tài khoản đang xét ở trên cùng, thiết bị và mạng ở giữa,
+              // các tài khoản khác dùng chung ở dưới.
+              name: 'breadthfirst',
+              roots: focalNode,
+              spacingFactor: 1.1,
+              padding: 48,
+              animate: false,
+            }
+          : {
+              name: 'cose',
+              animate: false,
+              padding: 48,
+              nodeRepulsion: () => 12000,
+              idealEdgeLength: () => 110,
+            };
+      cy.layout(layoutOptions as cytoscape.LayoutOptions).run();
 
       if (cy.zoom() > MAX_FIT_ZOOM) {
         cy.zoom(MAX_FIT_ZOOM);
@@ -259,7 +268,7 @@ export function CaseGraphPanel({
               onClick={() => setLayoutMode((m) => (m === 'cose' ? 'concentric' : 'cose'))}
               className="rounded-lg border border-[#E3E8EE] bg-white px-2.5 py-1 text-xs font-medium text-[#425466] hover:bg-[#F7FAFC] hover:text-[#0A2540] cursor-pointer"
             >
-              Bố cục: {layoutMode === 'cose' ? 'Lực đẩy' : 'Đồng tâm'}
+              Bố cục: {layoutMode === 'cose' ? 'Tự do' : 'Theo tầng'}
             </button>
             <button
               type="button"
