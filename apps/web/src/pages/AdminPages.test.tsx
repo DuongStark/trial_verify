@@ -79,10 +79,11 @@ describe('Admin Dashboard and Case Queue', () => {
 
     expect(await screen.findByText('14')).toBeInTheDocument();
     expect(screen.getByText('20.0%')).toBeInTheDocument();
-    expect(screen.getByText('case-aaa')).toBeInTheDocument();
+    // Bảng (màn rộng) và danh sách thẻ (điện thoại) cùng có trong DOM, CSS quyết định cái nào hiện.
+    expect(screen.getAllByText('case-aaa').length).toBeGreaterThan(0);
     expect(
-      screen.getByText('Thiết bị đã có tài khoản khác nhận trial'),
-    ).toBeInTheDocument();
+      screen.getAllByText('Thiết bị đã có tài khoản khác nhận trial').length,
+    ).toBeGreaterThan(0);
   });
 
   it('AdminCasesPage syncs URL filters to listCases and renders empty-state artwork when empty', async () => {

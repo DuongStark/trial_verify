@@ -485,7 +485,7 @@ export function TrialPage({ pollIntervalMs = 3000 }: TrialPageProps) {
               title="Lịch sử yêu cầu dùng thử"
               subtitle="Danh sách các yêu cầu đã gửi gần nhất từ tài khoản của bạn"
             />
-            <div className="overflow-x-auto">
+            <div className="hidden sm:block overflow-x-auto">
               <table className="w-full text-left text-sm">
                 <thead>
                   <tr className="border-b border-[#E3E8EE] bg-[#F7FAFC] text-xs font-semibold text-[#697386]">
@@ -519,6 +519,28 @@ export function TrialPage({ pollIntervalMs = 3000 }: TrialPageProps) {
                 </tbody>
               </table>
             </div>
+            <ul className="sm:hidden divide-y divide-[#E3E8EE]">
+              {claims.map((claim) => (
+                <li key={claim.claimId} className="px-5 py-4 space-y-2">
+                  <div className="flex items-center justify-between gap-3">
+                    <span className="text-sm font-medium text-[#0A2540]">
+                      {campaignName(claim.campaignId)}
+                    </span>
+                    <ClaimStatusBadge status={claim.status} />
+                  </div>
+                  <dl className="grid grid-cols-2 gap-x-3 gap-y-1 text-xs">
+                    <dt className="text-[#697386]">Thời điểm gửi</dt>
+                    <dd className="text-right text-[#425466] tabular-nums">
+                      {formatDateTime(claim.requestedAt)}
+                    </dd>
+                    <dt className="text-[#697386]">Hết hạn</dt>
+                    <dd className="text-right text-[#425466] tabular-nums">
+                      {formatDateTime(claim.expiresAt)}
+                    </dd>
+                  </dl>
+                </li>
+              ))}
+            </ul>
           </Card>
         )}
         {/* Claim Result Popup */}

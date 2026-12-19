@@ -376,7 +376,8 @@ export function AdminDashboardPage() {
                   Hiện chưa có hồ sơ nào đang mở cần xử lý.
                 </div>
               ) : (
-                <div className="overflow-x-auto">
+                <>
+                <div className="hidden md:block overflow-x-auto">
                   <table className="w-full text-left text-sm">
                     <thead>
                       <tr className="border-b border-[#E3E8EE] bg-[#F7FAFC] text-xs font-semibold text-[#697386]">
@@ -399,8 +400,15 @@ export function AdminDashboardPage() {
                           <td className="px-5 py-3.5">
                             <SeverityBadge severity={item.severity} />
                           </td>
-                          <td className="px-5 py-3.5 font-mono text-xs font-semibold text-[#635BFF]">
-                            {formatShortId(item.caseId)}
+                          <td className="px-5 py-3.5">
+                            <Link
+                              to={`/admin/cases/${item.caseId}`}
+                              onClick={(e) => e.stopPropagation()}
+                              aria-label={`Mở hồ sơ ${formatShortId(item.caseId)}`}
+                              className="rounded font-mono text-xs font-semibold text-[#635BFF] hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-[#635BFF]/40"
+                            >
+                              {formatShortId(item.caseId)}
+                            </Link>
                           </td>
                           <td className="px-5 py-3.5 text-xs text-[#0A2540]">
                             {CASE_TYPE_LABELS[item.caseType]}
@@ -437,6 +445,38 @@ export function AdminDashboardPage() {
                     </tbody>
                   </table>
                 </div>
+                <ul className="md:hidden divide-y divide-[#E3E8EE]">
+                  {openCases.map((item) => (
+                    <li key={item.caseId}>
+                      <Link
+                        to={`/admin/cases/${item.caseId}`}
+                        className="block px-5 py-4 space-y-1.5 hover:bg-[#F7FAFC] focus:outline-none focus-visible:bg-[#F7FAFC]"
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="flex items-center gap-2">
+                            <SeverityBadge severity={item.severity} />
+                            <span className="font-mono text-xs font-semibold text-[#635BFF]">
+                              {formatShortId(item.caseId)}
+                            </span>
+                          </span>
+                          <EnrichmentBadge status={item.enrichmentStatus} />
+                        </div>
+                        <p className="text-sm font-medium text-[#0A2540]">
+                          {CASE_TYPE_LABELS[item.caseType]}
+                        </p>
+                        {item.reasons.length > 0 && (
+                          <p className="text-xs text-[#425466]">
+                            {item.reasons.map(translateReason).join(' · ')}
+                          </p>
+                        )}
+                        <p className="text-xs text-[#697386] tabular-nums">
+                          {formatDateTime(item.createdAt)}
+                        </p>
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+                </>
               )}
             </Card>
           </>
