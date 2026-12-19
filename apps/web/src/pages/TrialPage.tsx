@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
+  AlertCircle,
   CheckCircle2,
   Clock,
   Info,
@@ -37,6 +38,7 @@ export function TrialPage({ pollIntervalMs = 3000 }: TrialPageProps) {
   const [campaigns, setCampaigns] = useState<Campaign[]>([]);
   const [claims, setClaims] = useState<TrialClaim[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadFailed, setLoadFailed] = useState(false);
   const [visitorId, setVisitorId] = useState<string | undefined>(undefined);
 
   const [claiming, setClaiming] = useState(false);
@@ -56,7 +58,9 @@ export function TrialPage({ pollIntervalMs = 3000 }: TrialPageProps) {
       ]);
       setCampaigns(campaignList);
       setClaims(claimList);
+      setLoadFailed(false);
     } catch (err) {
+      setLoadFailed(true);
       if (err instanceof ApiError) {
         setErrorMessage(err.message);
       } else {
@@ -253,12 +257,47 @@ export function TrialPage({ pollIntervalMs = 3000 }: TrialPageProps) {
           </div>
         </div>
 
-        {errorMessage && <Alert variant="error">{errorMessage}</Alert>}
+        {errorMessage && !loadFailed && <Alert variant="error">{errorMessage}</Alert>}
 
         {loading ? (
           <Card className="p-10 flex items-center justify-center gap-3 text-sm text-[#425466]">
             <Loader2 className="h-5 w-5 animate-spin text-[#635BFF]" strokeWidth={1.75} />
             Đang tải trạng thái gói dùng thử...
+          </Card>
+        ) : loadFailed ? (
+          <Card className="p-8 sm:p-10 text-center">
+            <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-full border border-[#FECACA] bg-[#FEF2F2] text-[#C81E1E]">
+              <AlertCircle className="h-5 w-5" strokeWidth={1.75} />
+            </div>
+            <h2 className="mt-4 text-base font-semibold text-[#0A2540]">
+              Chưa tải được thông tin gói dùng thử
+            </h2>
+            <p className="mt-1 text-sm text-[#425466]">
+              {errorMessage ?? 'Vui lòng thử lại sau ít phút.'}
+            </p>
+            <Button
+              variant="secondary"
+              className="mt-5"
+              onClick={() => {
+                setLoading(true);
+                void loadData();
+              }}
+              icon={<RefreshCw className="h-4 w-4" strokeWidth={1.75} />}
+            >
+              Thử tải lại
+            </Button>
+          </Card>
+        ) : !latestClaim && !activeCampaign ? (
+          <Card className="p-8 sm:p-10 text-center">
+            <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-full bg-[#F0EFFF] text-[#635BFF]">
+              <Clock className="h-5 w-5" strokeWidth={1.75} />
+            </div>
+            <h2 className="mt-4 text-base font-semibold text-[#0A2540]">
+              Hiện chưa có chương trình dùng thử nào
+            </h2>
+            <p className="mt-1 text-sm text-[#425466]">
+              Khi có chương trình mới, bạn sẽ nhận được ngay tại trang này.
+            </p>
           </Card>
         ) : !latestClaim ? (
           /* Unclaimed Hero Campaign Card */
