@@ -1,3 +1,4 @@
+import { demoIpOverride } from '../demo/demoMode';
 import type { ApiErrorDetail, ApiErrorPayload } from '../types/api';
 
 export const TOKEN_STORAGE_KEY = 'veritrial_access_token';
@@ -60,6 +61,12 @@ export async function apiRequest<T>(path: string, options: ApiRequestOptions = {
   const token = getStoredToken();
   if (token && !headers.has('Authorization')) {
     headers.set('Authorization', `Bearer ${token}`);
+  }
+
+  // Chế độ demo: gateway chỉ đọc header này khi chạy với GATEWAY_IP_MODE=demo.
+  const demoIp = demoIpOverride();
+  if (demoIp) {
+    headers.set('X-Demo-IP', demoIp);
   }
 
   let response: Response;

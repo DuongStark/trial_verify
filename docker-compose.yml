@@ -140,6 +140,8 @@ services:
     image: nginx:1.27-alpine
     volumes:
       - ./infra/nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+      # Mặc định real.conf. Bảng demo (scripts/demo-panel.mjs) đổi sang demo.conf để chọn IP mẫu.
+      - ./infra/nginx/client-ip/${GATEWAY_IP_MODE:-real}.conf:/etc/nginx/client-ip.conf:ro
     ports:
       - "8080:80"
     depends_on:

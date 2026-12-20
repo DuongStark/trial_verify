@@ -39,7 +39,6 @@ export function TrialPage({ pollIntervalMs = 3000 }: TrialPageProps) {
   const [claims, setClaims] = useState<TrialClaim[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadFailed, setLoadFailed] = useState(false);
-  const [visitorId, setVisitorId] = useState<string | undefined>(undefined);
 
   const [claiming, setClaiming] = useState(false);
   const [modalOpen, setModalOpen] = useState(false);
@@ -73,7 +72,8 @@ export function TrialPage({ pollIntervalMs = 3000 }: TrialPageProps) {
 
   useEffect(() => {
     void loadData();
-    void getVisitorId().then((id) => setVisitorId(id));
+    // Tính sẵn dấu vân tay để lúc bấm xin trial không phải chờ.
+    void getVisitorId();
   }, [loadData]);
 
   const activeCampaign = useMemo(
@@ -160,7 +160,7 @@ export function TrialPage({ pollIntervalMs = 3000 }: TrialPageProps) {
 
     const key = idempotencyRef.current.getOrCreateKey();
     try {
-      const currentVisitorId = visitorId ?? (await getVisitorId());
+      const currentVisitorId = await getVisitorId();
       const body: { campaignId: string; visitorId?: string } = {
         campaignId: activeCampaign.campaignId,
       };

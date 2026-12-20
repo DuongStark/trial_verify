@@ -1,5 +1,6 @@
 import { BrowserRouter, Link, Route, Routes } from 'react-router-dom';
 import { Compass } from 'lucide-react';
+import { DemoBar } from './demo/DemoBar';
 import { AuthProvider } from './auth/AuthContext';
 import {
   PublicOnly,
@@ -41,6 +42,7 @@ export function App() {
   return (
     <AuthProvider>
       <BrowserRouter>
+        <DemoBar />
         <Routes>
           <Route path="/" element={<SmartHomeRedirect />} />
 

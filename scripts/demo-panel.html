@@ -1,0 +1,215 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Bảng điều khiển demo</title>
+<style>
+  :root { --bg:#F6F9FC; --card:#fff; --line:#E3E8EE; --text:#0A2540; --muted:#5B6B7C; --brand:#635BFF;
+          --ok:#12805C; --okbg:#E3F6EE; --bad:#C0352B; --badbg:#FDE8E6; --warn:#9A6200; --warnbg:#FFF2D6; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font:14px/1.45 system-ui,"Segoe UI",Roboto,sans-serif; }
+  header { display:flex; flex-wrap:wrap; align-items:center; gap:12px; padding:14px 20px; background:var(--card); border-bottom:1px solid var(--line); position:sticky; top:0; z-index:5; }
+  h1 { font-size:17px; margin:0; flex:1; min-width:200px; }
+  h2 { font-size:14px; margin:0 0 10px; }
+  h2 small { font-weight:400; color:var(--muted); margin-left:6px; }
+  main { padding:16px 20px 40px; display:grid; gap:16px; max-width:1400px; margin:0 auto; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:14px; min-width:0; }
+  .services { display:grid; grid-template-columns:repeat(auto-fit,minmax(240px,1fr)); gap:12px; }
+  .svc { border:1px solid var(--line); border-radius:8px; padding:12px; }
+  .svc h3 { margin:0 0 2px; font-size:14px; display:flex; align-items:center; gap:8px; }
+  .svc p { margin:0 0 10px; color:var(--muted); font-size:12px; min-height:34px; }
+  .dot { width:10px; height:10px; border-radius:50%; background:#9AA7B4; flex:none; }
+  .dot.up { background:#1DB97F; } .dot.down { background:#E0453A; } .dot.paused { background:#F0A020; }
+  .state { margin-left:auto; font-size:12px; font-weight:500; color:var(--muted); }
+  button { font:inherit; font-size:13px; padding:6px 10px; border-radius:6px; border:1px solid var(--line); background:#fff; color:var(--text); cursor:pointer; }
+  button:hover:not(:disabled) { border-color:var(--brand); color:var(--brand); }
+  button:disabled { opacity:.45; cursor:not-allowed; }
+  button.danger { color:var(--bad); } button.danger:hover:not(:disabled) { border-color:var(--bad); color:var(--bad); }
+  .row { display:flex; flex-wrap:wrap; gap:6px; }
+  .grid2 { display:grid; grid-template-columns:repeat(auto-fit,minmax(420px,1fr)); gap:16px; }
+  .scroll { overflow-x:auto; }
+  table { width:100%; border-collapse:collapse; font-size:12.5px; }
+  th { text-align:left; color:var(--muted); font-weight:500; padding:6px 8px; border-bottom:1px solid var(--line); white-space:nowrap; }
+  td { padding:6px 8px; border-bottom:1px solid #F0F3F7; vertical-align:top; }
+  td.num { text-align:right; font-variant-numeric:tabular-nums; }
+  .mono { font-family:ui-monospace,Consolas,monospace; font-size:12px; }
+  .tag { display:inline-block; padding:1px 7px; border-radius:10px; font-size:11.5px; font-weight:600; background:#EEF1F5; color:var(--muted); white-space:nowrap; }
+  .tag.ok { background:var(--okbg); color:var(--ok); } .tag.bad { background:var(--badbg); color:var(--bad); } .tag.warn { background:var(--warnbg); color:var(--warn); }
+  .empty { color:var(--muted); padding:10px 8px; }
+  .err { color:var(--bad); font-size:12px; }
+  .pill { font-size:12px; padding:3px 9px; border-radius:12px; background:#EEF1F5; color:var(--muted); }
+  .pill.ok { background:var(--okbg); color:var(--ok); } .pill.bad { background:var(--badbg); color:var(--bad); }
+  a { color:var(--brand); text-decoration:none; } a:hover { text-decoration:underline; }
+  #toast { position:fixed; right:16px; bottom:16px; background:var(--text); color:#fff; padding:10px 14px; border-radius:8px; font-size:13px; opacity:0; transition:opacity .2s; max-width:420px; }
+  #toast.show { opacity:1; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Bảng điều khiển demo</h1>
+  <span id="ipmode" class="pill">Chọn IP mẫu: …</span>
+  <span id="clock" class="pill">…</span>
+  <a href="http://localhost:8080" target="_blank" rel="noreferrer">Trang web</a>
+  <a href="http://127.0.0.1:8025" target="_blank" rel="noreferrer">Mailpit</a>
+  <a href="http://127.0.0.1:15672" target="_blank" rel="noreferrer">RabbitMQ</a>
+  <button class="danger" id="reset">Xóa dữ liệu demo</button>
+</header>
+<main>
+  <section class="card">
+    <h2>Dịch vụ <small>tắt, bật hoặc treo để trình bày khả năng chịu lỗi</small></h2>
+    <div class="services" id="services"></div>
+  </section>
+
+  <div class="grid2">
+    <section class="card">
+      <h2>Hàng đợi RabbitMQ <small>event đang chờ bên nhận</small></h2>
+      <div class="scroll" id="queues"></div>
+    </section>
+    <section class="card">
+      <h2>Outbox của S1 <small>NEW = chưa gửi, SENT = RabbitMQ đã xác nhận</small></h2>
+      <div class="scroll" id="outbox"></div>
+    </section>
+  </div>
+
+  <section class="card">
+    <h2>Yêu cầu dùng thử gần đây <small>dữ liệu nội bộ của S1, người dùng không thấy lý do</small></h2>
+    <div class="scroll" id="claims"></div>
+  </section>
+
+  <section class="card">
+    <h2>Hồ sơ gian lận ở S3 <small>tạo từ event nhận qua RabbitMQ</small></h2>
+    <div class="scroll" id="cases"></div>
+  </section>
+</main>
+<div id="toast" role="status"></div>
+<script>
+const SERVICES = [
+  { id: 'account-trial', name: 'S1 · Account & Trial', hint: 'Tắt: web báo lỗi kết nối, các service khác vẫn chạy.' },
+  { id: 'graph-risk', name: 'S2 · Graph & Risk', hint: 'Tắt: claim giữ PENDING rồi tự chấm lại. Treo: cầu dao (circuit breaker) ngắt sau 3 lần lỗi.' },
+  { id: 'fraud-case', name: 'S3 · Fraud Case', hint: 'Tắt: event chờ trong queue case.trial-events, bật lại thì xử lý tiếp.' },
+  { id: 'rabbitmq', name: 'RabbitMQ', hint: 'Tắt: claim vẫn có kết quả, event nằm ở outbox với trạng thái NEW.' },
+];
+const $ = (id) => document.getElementById(id);
+const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const time = (v) => (v ? new Date(v).toLocaleTimeString('vi-VN') : '');
+const short = (v) => (v ? esc(String(v).slice(0, 8)) : '');
+const tag = (text, kind = '') => (text ? `<span class="tag ${kind}">${esc(text)}</span>` : '');
+const KIND = { ACTIVE: 'ok', SENT: 'ok', DONE: 'ok', ALLOW: 'ok', CLOSED: 'ok', REJECTED: 'bad', REJECT: 'bad', P1: 'bad',
+  VERIFY_REQUIRED: 'warn', VERIFY: 'warn', NEW: 'warn', PENDING: 'warn', PENDING_RISK_CHECK: 'warn', P2: 'warn' };
+const st = (v) => tag(v, KIND[v] ?? '');
+let busy = false;
+
+function toast(text) {
+  const el = $('toast');
+  el.textContent = text;
+  el.classList.add('show');
+  clearTimeout(toast.timer);
+  toast.timer = setTimeout(() => el.classList.remove('show'), 3500);
+}
+
+function table(el, rows, columns, emptyText) {
+  if (rows === null) { el.innerHTML = '<div class="empty err">Không đọc được (dịch vụ chứa dữ liệu này đang tắt).</div>'; return; }
+  if (!rows.length) { el.innerHTML = `<div class="empty">${emptyText}</div>`; return; }
+  el.innerHTML = `<table><thead><tr>${columns.map((c) => `<th>${c[0]}</th>`).join('')}</tr></thead><tbody>${
+    rows.map((r) => `<tr>${columns.map((c) => `<td class="${c[2] ?? ''}">${c[1](r)}</td>`).join('')}</tr>`).join('')
+  }</tbody></table>`;
+}
+
+function renderServices(list) {
+  $('services').innerHTML = SERVICES.map((s) => {
+    const c = (list ?? []).find((x) => x.service === s.id);
+    const state = c?.state ?? 'unknown';
+    const up = state === 'running';
+    const paused = state === 'paused';
+    const label = paused ? 'Đang treo' : up ? (c.health === 'healthy' || !c.health ? 'Đang chạy' : 'Đang khởi động') : state === 'unknown' ? 'Không rõ' : 'Đã tắt';
+    const btn = (action, text, enabled, cls = '') =>
+      `<button class="${cls}" data-service="${s.id}" data-action="${action}" ${enabled && !busy ? '' : 'disabled'}>${text}</button>`;
+    return `<div class="svc"><h3><span class="dot ${paused ? 'paused' : up ? 'up' : 'down'}"></span>${s.name}<span class="state">${label}</span></h3>
+      <p>${s.hint}</p><div class="row">
+      ${btn('stop', 'Tắt', up, 'danger')}${btn('start', 'Bật', !up && !paused)}${btn('pause', 'Treo', up)}${btn('unpause', 'Bỏ treo', paused)}
+      </div></div>`;
+  }).join('');
+}
+
+function render(s) {
+  $('clock').textContent = 'Cập nhật ' + time(s.at);
+  $('ipmode').textContent = 'Chọn IP mẫu: ' + (s.ipDemo === true ? 'đang bật' : s.ipDemo === false ? 'đang tắt' : 'gateway không trả lời');
+  $('ipmode').className = 'pill ' + (s.ipDemo === true ? 'ok' : 'bad');
+  renderServices(s.services);
+  table($('queues'), s.queues, [
+    ['Queue', (r) => `<span class="mono">${esc(r.name)}</span>`],
+    ['Message đang chờ', (r) => (r.messages > 0 ? tag(r.messages, 'warn') : '0'), 'num'],
+    ['Bên nhận đang nghe', (r) => (r.consumers > 0 ? r.consumers : tag('0', 'bad')), 'num'],
+  ], 'Chưa có queue nào.');
+  table($('outbox'), s.outbox, [
+    ['Tạo lúc', (r) => time(r.created_at)],
+    ['Loại event', (r) => `<span class="mono">${esc(r.event_type)}</span>`],
+    ['Trạng thái', (r) => st(r.status)],
+    ['Gửi lúc', (r) => time(r.sent_at)],
+    ['Số lần lỗi', (r) => r.retry_count, 'num'],
+    ['Lỗi gần nhất', (r) => `<span class="err">${esc(r.last_error)}</span>`],
+  ], 'Chưa có event. Event được ghi khi một claim có kết quả cuối (ACTIVE hoặc REJECTED).');
+  table($('claims'), s.claims, [
+    ['Lúc', (r) => time(r.requested_at)],
+    ['Email', (r) => esc(r.email)],
+    ['Trạng thái', (r) => st(r.status)],
+    ['S2 quyết định', (r) => st(r.decision) + ' ' + tag(r.risk_level)],
+    ['Lý do (nội bộ)', (r) => (r.reasons ?? []).map((x) => `<span class="mono">${esc(x)}</span>`).join('<br>')],
+    ['Thiết bị', (r) => (r.visitor_id ? `<span class="mono">${esc(r.visitor_id.length > 24 ? r.visitor_id.slice(0, 24) + '…' : r.visitor_id)}</span>` : tag('không gửi', 'warn'))],
+    ['IP', (r) => `<span class="mono">${esc(r.client_ip)}</span>`],
+    ['Số ĐT', (r) => esc(r.phone_number)],
+    ['Chấm lại', (r) => (r.retry_count ? `${r.retry_count} lần` : '') + (r.last_error ? `<div class="err">${esc(r.last_error)}</div>` : '')],
+  ], 'Chưa có yêu cầu nào. Mở trang web, đăng ký một tài khoản rồi xin dùng thử.');
+  table($('cases'), s.cases, [
+    ['Lúc', (r) => time(r.created_at)],
+    ['Claim', (r) => `<span class="mono">${short(r.claim_id)}</span>`],
+    ['Loại hồ sơ', (r) => tag(r.case_type)],
+    ['Ưu tiên', (r) => st(r.severity)],
+    ['Mức rủi ro', (r) => tag(r.risk_level)],
+    ['Bổ sung từ S2', (r) => st(r.enrichment_status)],
+    ['Tài khoản liên quan', (r) => (r.related_user_ids ?? []).length, 'num'],
+    ['Tình trạng', (r) => tag(r.status)],
+  ], 'Chưa có hồ sơ. S3 lập hồ sơ cho claim bị từ chối hoặc phải xác minh số điện thoại.');
+}
+
+async function refresh() {
+  try {
+    const res = await fetch('/api/state');
+    render(await res.json());
+  } catch {
+    $('clock').textContent = 'Mất kết nối tới bảng demo';
+  }
+}
+
+async function post(path, body, doneText) {
+  busy = true;
+  refresh();
+  try {
+    const res = await fetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+    const data = await res.json();
+    toast(res.ok ? doneText : 'Lỗi: ' + data.message);
+  } catch {
+    toast('Lỗi: không gọi được bảng demo');
+  }
+  busy = false;
+  refresh();
+}
+
+const ACTION_TEXT = { stop: 'Đã tắt', start: 'Đã bật', pause: 'Đã treo', unpause: 'Đã bỏ treo' };
+$('services').addEventListener('click', (e) => {
+  const b = e.target.closest('button');
+  if (!b || b.disabled) return;
+  toast('Đang thực hiện…');
+  post('/api/service', { service: b.dataset.service, action: b.dataset.action }, `${ACTION_TEXT[b.dataset.action]} ${b.dataset.service}`);
+});
+$('reset').addEventListener('click', () => {
+  if (!confirm('Xóa toàn bộ tài khoản người dùng, claim, hồ sơ, đồ thị và hộp thư demo? Tài khoản admin được giữ lại.')) return;
+  toast('Đang xóa dữ liệu…');
+  post('/api/reset', {}, 'Đã xóa dữ liệu demo');
+});
+refresh();
+setInterval(() => { if (!busy) refresh(); }, 2500);
+</script>
+</body>
+</html>
