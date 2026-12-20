@@ -8,6 +8,7 @@ import { Alert } from '../components/ui/Alert';
 import { Button } from '../components/ui/Button';
 import { Card } from '../components/ui/Card';
 import { OtpInput } from '../components/ui/OtpInput';
+import { DEV_MAILBOX_LABEL, DEV_MAILBOX_URL, SHOW_DEV_MAILBOX } from '../utils/devMailbox';
 
 export function VerifyEmailPage() {
   const { user, refreshMe, logout } = useAuth();
@@ -168,19 +169,21 @@ export function VerifyEmailPage() {
               </Button>
             </div>
 
-            <Alert variant="info" title="Môi trường thử nghiệm (Mailpit)">
-              Mở hộp thư nội bộ tại{' '}
-              <a
-                href="http://127.0.0.1:8025"
-                target="_blank"
-                rel="noreferrer"
-                className="inline-flex items-center gap-1 font-semibold underline hover:text-[#0A2540]"
-              >
-                127.0.0.1:8025
-                <ExternalLink className="h-3 w-3" strokeWidth={1.75} />
-              </a>{' '}
-              để lấy mã xác minh 6 chữ số.
-            </Alert>
+            {SHOW_DEV_MAILBOX && (
+              <Alert variant="info" title="Môi trường thử nghiệm (Mailpit)">
+                Mở hộp thư nội bộ tại{' '}
+                <a
+                  href={DEV_MAILBOX_URL}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex items-center gap-1 font-semibold underline hover:text-[#0A2540]"
+                >
+                  {DEV_MAILBOX_LABEL}
+                  <ExternalLink className="h-3 w-3" strokeWidth={1.75} />
+                </a>{' '}
+                để lấy mã xác minh 6 chữ số.
+              </Alert>
+            )}
           </div>
         </Card>
       </main>

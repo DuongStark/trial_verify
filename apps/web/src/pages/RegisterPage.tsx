@@ -76,6 +76,8 @@ export function RegisterPage() {
               />
               <input
                 id="register-email"
+                aria-invalid={fieldErrors.email ? true : undefined}
+                aria-describedby={fieldErrors.email ? 'register-email-error' : undefined}
                 type="email"
                 autoComplete="email"
                 required
@@ -90,7 +92,9 @@ export function RegisterPage() {
               />
             </div>
             {fieldErrors.email ? (
-              <p className="mt-1.5 text-xs text-[#DF1B41]">{fieldErrors.email}</p>
+              <p id="register-email-error" className="mt-1.5 text-xs text-[#DF1B41]">
+                {fieldErrors.email}
+              </p>
             ) : (
               <p className="mt-1.5 text-xs text-[#697386]">
                 Hệ thống không chấp nhận địa chỉ email tạm thời (tempmail).
@@ -112,6 +116,8 @@ export function RegisterPage() {
               />
               <input
                 id="register-password"
+                aria-invalid={fieldErrors.password ? true : undefined}
+                aria-describedby={fieldErrors.password ? 'register-password-error' : undefined}
                 type={showPassword ? 'text' : 'password'}
                 autoComplete="new-password"
                 required
@@ -138,7 +144,9 @@ export function RegisterPage() {
               </button>
             </div>
             {fieldErrors.password ? (
-              <p className="mt-1.5 text-xs text-[#DF1B41]">{fieldErrors.password}</p>
+              <p id="register-password-error" className="mt-1.5 text-xs text-[#DF1B41]">
+                {fieldErrors.password}
+              </p>
             ) : (
               <p className="mt-1.5 text-xs text-[#697386]">Độ dài từ 8 đến 72 ký tự.</p>
             )}

@@ -1,4 +1,11 @@
-import type { CaseConclusion, CaseType, ClaimStatus } from '../types/api';
+import type {
+  CaseConclusion,
+  CaseEventType,
+  CaseType,
+  ClaimStatus,
+  RiskDecision,
+  RiskLevel,
+} from '../types/api';
 
 export const REASON_LABELS: Record<string, string> = {
   DEVICE_ALREADY_USED_FOR_TRIAL: 'Thiết bị đã có tài khoản khác nhận trial',
@@ -25,6 +32,24 @@ export const CLAIM_STATUS_LABELS: Record<ClaimStatus, string> = {
   ACTIVE: 'Đang hoạt động',
   EXPIRED: 'Đã hết hạn',
   REJECTED: 'Không khả dụng',
+};
+
+export const RISK_LEVEL_LABELS: Record<RiskLevel, string> = {
+  LOW: 'Thấp',
+  MEDIUM: 'Trung bình',
+  HIGH: 'Cao',
+};
+
+export const RISK_DECISION_LABELS: Record<RiskDecision, string> = {
+  ALLOW: 'Cho phép',
+  VERIFY: 'Cần xác minh SĐT',
+  REJECT: 'Từ chối',
+};
+
+export const CASE_EVENT_LABELS: Record<CaseEventType, string> = {
+  CASE_CREATED: 'Tạo hồ sơ',
+  CASE_ENRICHED: 'Bổ sung tài khoản liên quan',
+  CASE_CLOSED: 'Đóng hồ sơ',
 };
 
 export const CONCLUSION_LABELS: Record<CaseConclusion, string> = {

@@ -105,6 +105,32 @@ describe('AdminCaseDetailPage', () => {
     expect(screen.getByRole('button', { name: /Lưu kết luận/i })).toBeInTheDocument();
   });
 
+  it('shows an empty graph without retry when S2 has no data for the user (404 USER_NOT_IN_GRAPH)', async () => {
+    vi.spyOn(adminApi, 'getCase').mockResolvedValue(BASE_CASE);
+    vi.spyOn(adminApi, 'getCaseGraph').mockRejectedValue(
+      new ApiError(404, 'USER_NOT_IN_GRAPH', 'Người dùng chưa có trong đồ thị'),
+    );
+
+    renderCaseDetail();
+
+    expect(await screen.findByText(/Chưa có dữ liệu đồ thị/i)).toBeInTheDocument();
+    expect(screen.queryByText(/Không tải được đồ thị/i)).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Thử tải lại đồ thị/i })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Lưu kết luận/i })).toBeInTheDocument();
+  });
+
+  it('shows a retry for 504 RISK_SERVICE_TIMEOUT like other infrastructure errors', async () => {
+    vi.spyOn(adminApi, 'getCase').mockResolvedValue(BASE_CASE);
+    vi.spyOn(adminApi, 'getCaseGraph').mockRejectedValue(
+      new ApiError(504, 'RISK_SERVICE_TIMEOUT', 'Dịch vụ Risk phản hồi quá chậm'),
+    );
+
+    renderCaseDetail();
+
+    expect(await screen.findByText(/Không tải được đồ thị/i)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Thử tải lại đồ thị/i })).toBeInTheDocument();
+  });
+
   it('disables conclusion submit while enrichmentStatus is PENDING', async () => {
     vi.spyOn(adminApi, 'getCase').mockResolvedValue({
       ...BASE_CASE,
@@ -144,11 +170,13 @@ describe('AdminCaseDetailPage', () => {
       'Cùng thiết bị với 3 tài khoản khác',
     );
     await user.click(screen.getByRole('button', { name: /Lưu kết luận/i }));
+    await user.click(screen.getByRole('button', { name: /Xác nhận đóng hồ sơ/i }));
 
     expect(await screen.findByText('Hồ sơ chưa bổ sung xong')).toBeInTheDocument();
     expect(getCaseSpy).toHaveBeenCalledTimes(2);
 
     await user.click(screen.getByRole('button', { name: /Lưu kết luận/i }));
+    await user.click(screen.getByRole('button', { name: /Xác nhận đóng hồ sơ/i }));
     await waitFor(() => {
       expect(concludeSpy).toHaveBeenCalledWith(BASE_CASE.caseId, {
         conclusion: 'CONFIRMED_FRAUD',
@@ -177,6 +205,7 @@ describe('AdminCaseDetailPage', () => {
 
     await user.click(await screen.findByLabelText(/Xác nhận gian lận/i));
     await user.click(screen.getByRole('button', { name: /Lưu kết luận/i }));
+    await user.click(screen.getByRole('button', { name: /Xác nhận đóng hồ sơ/i }));
 
     expect(await screen.findByText(/Hồ sơ đã được đóng/i)).toBeInTheDocument();
     expect(screen.getByText('Hồ sơ này đã được đóng trước đó')).toBeInTheDocument();
@@ -241,7 +270,7 @@ describe('AdminCaseDetailPage', () => {
     expect(
       await screen.findByText('Nhiều tài khoản xin trial dồn dập từ cùng mạng'),
     ).toBeInTheDocument();
-    expect(await screen.findByText('VERIFY (MEDIUM)')).toBeInTheDocument();
+    expect(await screen.findByText('Cần xác minh SĐT · rủi ro trung bình')).toBeInTheDocument();
 
     // Resolve stale Case A assessment AFTER navigating to Case B
     deferredA.resolve?.({
@@ -257,8 +286,8 @@ describe('AdminCaseDetailPage', () => {
 
     await new Promise((r) => setTimeout(r, 20));
 
-    expect(screen.getByText('VERIFY (MEDIUM)')).toBeInTheDocument();
-    expect(screen.queryByText('REJECT (HIGH)')).not.toBeInTheDocument();
+    expect(screen.getByText('Cần xác minh SĐT · rủi ro trung bình')).toBeInTheDocument();
+    expect(screen.queryByText('Từ chối · rủi ro cao')).not.toBeInTheDocument();
   });
 
   it('contains zero Unicode emojis across all apps/web/src source files', () => {

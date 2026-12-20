@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { ChevronLeft, ChevronRight, Filter, Loader2, RefreshCw, RotateCcw, Users } from 'lucide-react';
 import { ApiError } from '../api/client';
 import { adminApi, type CaseFilters } from '../api/endpoints';
@@ -224,7 +224,7 @@ export function AdminCasesPage() {
             </div>
           ) : (
             <>
-              <div className="overflow-x-auto">
+              <div className="hidden md:block overflow-x-auto">
                 <table className="w-full text-left text-sm">
                   <thead>
                     <tr className="border-b border-[#E3E8EE] bg-[#F7FAFC] text-xs font-semibold text-[#697386]">
@@ -250,9 +250,14 @@ export function AdminCasesPage() {
                         </td>
                         <td className="px-4 py-3.5">
                           <div className="flex items-center gap-1">
-                            <span className="font-mono text-xs font-semibold text-[#635BFF]">
+                            <Link
+                              to={`/admin/cases/${item.caseId}`}
+                              onClick={(e) => e.stopPropagation()}
+                              aria-label={`Mở hồ sơ ${formatShortId(item.caseId)}`}
+                              className="rounded font-mono text-xs font-semibold text-[#635BFF] hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-[#635BFF]/40"
+                            >
                               {formatShortId(item.caseId)}
-                            </span>
+                            </Link>
                             <CopyButton value={item.caseId} />
                           </div>
                         </td>
@@ -262,8 +267,13 @@ export function AdminCasesPage() {
                         <td className="px-4 py-3.5">
                           <div className="flex flex-wrap items-center gap-1.5 max-w-xs">
                             {item.reasons.slice(0, 2).map((code) => (
-                              <Badge key={code} variant="neutral" className="max-w-[210px] truncate">
-                                {translateReason(code)}
+                              <Badge
+                                key={code}
+                                variant="neutral"
+                                className="max-w-[210px]"
+                                title={translateReason(code)}
+                              >
+                                <span className="truncate">{translateReason(code)}</span>
                               </Badge>
                             ))}
                             {item.reasons.length > 2 && (
@@ -294,6 +304,43 @@ export function AdminCasesPage() {
                 </table>
               </div>
 
+              <ul className="md:hidden divide-y divide-[#E3E8EE]">
+                {items.map((item) => (
+                  <li key={item.caseId}>
+                    <Link
+                      to={`/admin/cases/${item.caseId}`}
+                      className="block px-4 py-4 space-y-2 hover:bg-[#F7FAFC] focus:outline-none focus-visible:bg-[#F7FAFC]"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="flex items-center gap-2">
+                          <SeverityBadge severity={item.severity} />
+                          <span className="font-mono text-xs font-semibold text-[#635BFF]">
+                            {formatShortId(item.caseId)}
+                          </span>
+                        </span>
+                        <CaseStatusBadge status={item.status} conclusion={item.conclusion} />
+                      </div>
+                      <p className="text-sm font-medium text-[#0A2540]">
+                        {CASE_TYPE_LABELS[item.caseType]}
+                      </p>
+                      {item.reasons.length > 0 && (
+                        <p className="text-xs text-[#425466]">
+                          {item.reasons.map(translateReason).join(' · ')}
+                        </p>
+                      )}
+                      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-[#697386]">
+                        <span className="inline-flex items-center gap-1">
+                          <Users className="h-3.5 w-3.5" strokeWidth={1.75} />
+                          {item.relatedUserIds.length} liên quan
+                        </span>
+                        <EnrichmentBadge status={item.enrichmentStatus} />
+                        <span className="tabular-nums">{formatDateTime(item.createdAt)}</span>
+                      </div>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+
               {/* Pagination Footer */}
               <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#E3E8EE] bg-[#F7FAFC] px-4 py-3 text-xs text-[#425466]">
                 <span className="tabular-nums">
@@ -317,9 +364,9 @@ export function AdminCasesPage() {
                     size="sm"
                     disabled={offset + PAGE_LIMIT >= total}
                     onClick={() => updateFilter({ offset: String(offset + PAGE_LIMIT) })}
-                    icon={<ChevronRight className="h-3.5 w-3.5" strokeWidth={1.75} />}
                   >
                     Trang sau
+                    <ChevronRight className="h-3.5 w-3.5" strokeWidth={1.75} />
                   </Button>
                 </div>
               </div>

@@ -24,11 +24,14 @@ interface BadgeProps {
   variant?: BadgeVariant;
   children: ReactNode;
   className?: string;
+  /** Chữ hiện khi rê chuột, dùng khi nội dung nhãn bị cắt bớt. */
+  title?: string;
 }
 
-export function Badge({ variant = 'neutral', children, className = '' }: BadgeProps) {
+export function Badge({ variant = 'neutral', children, className = '', title }: BadgeProps) {
   return (
     <span
+      title={title}
       className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-medium leading-4 whitespace-nowrap ${VARIANT_CLASSES[variant]} ${className}`}
     >
       {children}

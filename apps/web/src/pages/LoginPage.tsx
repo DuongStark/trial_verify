@@ -46,7 +46,7 @@ export function LoginPage() {
   return (
     <AuthSplitLayout
       title="Đăng nhập vào VeriTrial"
-      subtitle="Quản lý gói dùng thử Premium hoặc truy cập bảng điều khiển Radar."
+      subtitle="Đăng nhập để nhận và theo dõi gói dùng thử Premium."
       footer={
         <p className="text-center text-sm text-[#425466]">
           Chưa có tài khoản?{' '}
@@ -80,6 +80,8 @@ export function LoginPage() {
               />
               <input
                 id="login-email"
+                aria-invalid={fieldErrors.email ? true : undefined}
+                aria-describedby={fieldErrors.email ? 'login-email-error' : undefined}
                 type="email"
                 autoComplete="email"
                 required
@@ -94,7 +96,9 @@ export function LoginPage() {
               />
             </div>
             {fieldErrors.email && (
-              <p className="mt-1.5 text-xs text-[#DF1B41]">{fieldErrors.email}</p>
+              <p id="login-email-error" className="mt-1.5 text-xs text-[#DF1B41]">
+                {fieldErrors.email}
+              </p>
             )}
           </div>
 
@@ -109,6 +113,8 @@ export function LoginPage() {
               />
               <input
                 id="login-password"
+                aria-invalid={fieldErrors.password ? true : undefined}
+                aria-describedby={fieldErrors.password ? 'login-password-error' : undefined}
                 type={showPassword ? 'text' : 'password'}
                 autoComplete="current-password"
                 required
@@ -135,7 +141,9 @@ export function LoginPage() {
               </button>
             </div>
             {fieldErrors.password && (
-              <p className="mt-1.5 text-xs text-[#DF1B41]">{fieldErrors.password}</p>
+              <p id="login-password-error" className="mt-1.5 text-xs text-[#DF1B41]">
+                {fieldErrors.password}
+              </p>
             )}
           </div>
 

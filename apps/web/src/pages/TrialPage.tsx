@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
+  AlertCircle,
   CheckCircle2,
   Clock,
-  Fingerprint,
   Info,
   Loader2,
   LogOut,
@@ -38,8 +38,8 @@ export function TrialPage({ pollIntervalMs = 3000 }: TrialPageProps) {
   const [campaigns, setCampaigns] = useState<Campaign[]>([]);
   const [claims, setClaims] = useState<TrialClaim[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadFailed, setLoadFailed] = useState(false);
   const [visitorId, setVisitorId] = useState<string | undefined>(undefined);
-  const [fpReady, setFpReady] = useState(false);
 
   const [claiming, setClaiming] = useState(false);
   const [modalOpen, setModalOpen] = useState(false);
@@ -58,7 +58,9 @@ export function TrialPage({ pollIntervalMs = 3000 }: TrialPageProps) {
       ]);
       setCampaigns(campaignList);
       setClaims(claimList);
+      setLoadFailed(false);
     } catch (err) {
+      setLoadFailed(true);
       if (err instanceof ApiError) {
         setErrorMessage(err.message);
       } else {
@@ -71,9 +73,7 @@ export function TrialPage({ pollIntervalMs = 3000 }: TrialPageProps) {
 
   useEffect(() => {
     void loadData();
-    getVisitorId()
-      .then((id) => setVisitorId(id))
-      .finally(() => setFpReady(true));
+    void getVisitorId().then((id) => setVisitorId(id));
   }, [loadData]);
 
   const activeCampaign = useMemo(
@@ -193,6 +193,9 @@ export function TrialPage({ pollIntervalMs = 3000 }: TrialPageProps) {
     }
   };
 
+  const campaignName = (campaignId: string) =>
+    campaigns.find((c) => c.campaignId === campaignId)?.name ?? campaignId;
+
   const remainingDays = calcRemainingDays(latestClaim?.expiresAt);
   const durationDays = activeCampaign?.durationDays ?? 7;
   const progressPct = Math.min(100, Math.max(0, Math.round((remainingDays / durationDays) * 100)));
@@ -223,7 +226,7 @@ export function TrialPage({ pollIntervalMs = 3000 }: TrialPageProps) {
                 className="inline-flex items-center gap-1.5 rounded-lg border border-[#D9D6FE] bg-[#F0EFFF] px-3 py-1.5 text-xs font-semibold text-[#5449F5] transition hover:bg-[#E5E2FF]"
               >
                 <Shield className="h-3.5 w-3.5" strokeWidth={1.75} />
-                Radar Console
+                Trang quản trị
               </Link>
             )}
             <div className="hidden md:flex items-center gap-2 rounded-lg border border-[#E3E8EE] bg-[#F7FAFC] px-3 py-1.5">
@@ -234,6 +237,7 @@ export function TrialPage({ pollIntervalMs = 3000 }: TrialPageProps) {
               variant="ghost"
               size="sm"
               onClick={logout}
+              aria-label="Đăng xuất"
               icon={<LogOut className="h-4 w-4" strokeWidth={1.75} />}
             >
               <span className="hidden sm:inline">Đăng xuất</span>
@@ -252,20 +256,49 @@ export function TrialPage({ pollIntervalMs = 3000 }: TrialPageProps) {
               Kích hoạt trải nghiệm đầy đủ tính năng và theo dõi trạng thái ngay tại đây.
             </p>
           </div>
-          {fpReady && (
-            <span className="inline-flex items-center gap-1.5 text-xs text-[#697386]">
-              <Fingerprint className="h-3.5 w-3.5 text-[#635BFF]" strokeWidth={1.75} />
-              {visitorId ? 'Đã nhận diện thiết bị' : 'Chế độ trình duyệt hạn chế vân tay'}
-            </span>
-          )}
         </div>
 
-        {errorMessage && <Alert variant="error">{errorMessage}</Alert>}
+        {errorMessage && !loadFailed && <Alert variant="error">{errorMessage}</Alert>}
 
         {loading ? (
           <Card className="p-10 flex items-center justify-center gap-3 text-sm text-[#425466]">
             <Loader2 className="h-5 w-5 animate-spin text-[#635BFF]" strokeWidth={1.75} />
             Đang tải trạng thái gói dùng thử...
+          </Card>
+        ) : loadFailed ? (
+          <Card className="p-8 sm:p-10 text-center">
+            <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-full border border-[#FECACA] bg-[#FEF2F2] text-[#C81E1E]">
+              <AlertCircle className="h-5 w-5" strokeWidth={1.75} />
+            </div>
+            <h2 className="mt-4 text-base font-semibold text-[#0A2540]">
+              Chưa tải được thông tin gói dùng thử
+            </h2>
+            <p className="mt-1 text-sm text-[#425466]">
+              {errorMessage ?? 'Vui lòng thử lại sau ít phút.'}
+            </p>
+            <Button
+              variant="secondary"
+              className="mt-5"
+              onClick={() => {
+                setLoading(true);
+                void loadData();
+              }}
+              icon={<RefreshCw className="h-4 w-4" strokeWidth={1.75} />}
+            >
+              Thử tải lại
+            </Button>
+          </Card>
+        ) : !latestClaim && !activeCampaign ? (
+          <Card className="p-8 sm:p-10 text-center">
+            <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-full bg-[#F0EFFF] text-[#635BFF]">
+              <Clock className="h-5 w-5" strokeWidth={1.75} />
+            </div>
+            <h2 className="mt-4 text-base font-semibold text-[#0A2540]">
+              Hiện chưa có chương trình dùng thử nào
+            </h2>
+            <p className="mt-1 text-sm text-[#425466]">
+              Khi có chương trình mới, bạn sẽ nhận được ngay tại trang này.
+            </p>
           </Card>
         ) : !latestClaim ? (
           /* Unclaimed Hero Campaign Card */
@@ -337,8 +370,8 @@ export function TrialPage({ pollIntervalMs = 3000 }: TrialPageProps) {
           <Card className="p-6 sm:p-8">
             <div className="flex flex-wrap items-center justify-between gap-3 pb-5 border-b border-[#E3E8EE]">
               <div>
-                <p className="text-xs font-medium uppercase tracking-wider text-[#697386]">
-                  Chiến dịch {latestClaim.campaignId}
+                <p className="text-xs font-medium text-[#697386]">
+                  {campaignName(latestClaim.campaignId)}
                 </p>
                 <h2 className="mt-1 text-lg font-bold text-[#0A2540]">
                   Trạng thái gói dùng thử của bạn
@@ -355,11 +388,13 @@ export function TrialPage({ pollIntervalMs = 3000 }: TrialPageProps) {
                     strokeWidth={1.75}
                   />
                   <div>
-                    <p className="text-sm font-semibold text-[#78350F]">{latestClaim.message}</p>
+                    <p className="text-sm font-semibold text-[#78350F]">
+                      Đang kiểm tra điều kiện dùng thử
+                    </p>
                     <p className="mt-1 text-xs text-[#92400E]">
                       {pollTimedOut
-                        ? 'Quá trình kiểm tra lâu hơn dự kiến. Bạn có thể bấm làm mới để kiểm tra lại.'
-                        : 'Trang sẽ tự động cập nhật ngay khi có kết quả (mỗi 3 giây).'}
+                        ? 'Việc kiểm tra lâu hơn thường lệ. Bạn có thể bấm "Kiểm tra lại" hoặc quay lại sau ít phút.'
+                        : 'Trang sẽ tự cập nhật khi có kết quả, thường chỉ sau vài giây.'}
                     </p>
                   </div>
                 </div>
@@ -375,8 +410,7 @@ export function TrialPage({ pollIntervalMs = 3000 }: TrialPageProps) {
             )}
 
             {latestClaim.status === 'VERIFY_REQUIRED' && (
-              <div className="mt-5">
-                <p className="text-sm text-[#425466]">{latestClaim.message}</p>
+              <div className="mt-1">
                 {!modalOpen && (
                   <PhoneVerifyPanel
                     claimId={latestClaim.claimId}
@@ -398,7 +432,9 @@ export function TrialPage({ pollIntervalMs = 3000 }: TrialPageProps) {
                     <p className="text-sm font-semibold text-[#064E3B]">
                       Đang dùng thử đến {formatDateTime(latestClaim.expiresAt)}
                     </p>
-                    <p className="mt-1 text-xs text-[#065F46]">{latestClaim.message}</p>
+                    <p className="mt-1 text-xs text-[#065F46]">
+                      Bạn có thể dùng toàn bộ tính năng Premium đến hết thời hạn.
+                    </p>
                   </div>
                 </div>
 
@@ -437,9 +473,6 @@ export function TrialPage({ pollIntervalMs = 3000 }: TrialPageProps) {
                 <Info className="mt-0.5 h-5 w-5 text-[#425466] shrink-0" strokeWidth={1.75} />
                 <div>
                   <p className="text-sm font-medium text-[#0A2540]">{latestClaim.message}</p>
-                  <p className="mt-1.5 text-xs text-[#697386]">
-                    Tài khoản của bạn vẫn hoạt động bình thường với các tính năng tiêu chuẩn.
-                  </p>
                 </div>
               </div>
             )}
@@ -453,7 +486,7 @@ export function TrialPage({ pollIntervalMs = 3000 }: TrialPageProps) {
               title="Lịch sử yêu cầu dùng thử"
               subtitle="Danh sách các yêu cầu đã gửi gần nhất từ tài khoản của bạn"
             />
-            <div className="overflow-x-auto">
+            <div className="hidden sm:block overflow-x-auto">
               <table className="w-full text-left text-sm">
                 <thead>
                   <tr className="border-b border-[#E3E8EE] bg-[#F7FAFC] text-xs font-semibold text-[#697386]">
@@ -471,7 +504,7 @@ export function TrialPage({ pollIntervalMs = 3000 }: TrialPageProps) {
                         {formatShortId(claim.claimId)}
                       </td>
                       <td className="px-5 py-3.5 text-xs font-medium text-[#0A2540]">
-                        {claim.campaignId}
+                        {campaignName(claim.campaignId)}
                       </td>
                       <td className="px-5 py-3.5 text-xs text-[#425466] tabular-nums">
                         {formatDateTime(claim.requestedAt)}
@@ -487,6 +520,28 @@ export function TrialPage({ pollIntervalMs = 3000 }: TrialPageProps) {
                 </tbody>
               </table>
             </div>
+            <ul className="sm:hidden divide-y divide-[#E3E8EE]">
+              {claims.map((claim) => (
+                <li key={claim.claimId} className="px-5 py-4 space-y-2">
+                  <div className="flex items-center justify-between gap-3">
+                    <span className="text-sm font-medium text-[#0A2540]">
+                      {campaignName(claim.campaignId)}
+                    </span>
+                    <ClaimStatusBadge status={claim.status} />
+                  </div>
+                  <dl className="grid grid-cols-2 gap-x-3 gap-y-1 text-xs">
+                    <dt className="text-[#697386]">Thời điểm gửi</dt>
+                    <dd className="text-right text-[#425466] tabular-nums">
+                      {formatDateTime(claim.requestedAt)}
+                    </dd>
+                    <dt className="text-[#697386]">Hết hạn</dt>
+                    <dd className="text-right text-[#425466] tabular-nums">
+                      {formatDateTime(claim.expiresAt)}
+                    </dd>
+                  </dl>
+                </li>
+              ))}
+            </ul>
           </Card>
         )}
         {/* Claim Result Popup */}
@@ -495,6 +550,7 @@ export function TrialPage({ pollIntervalMs = 3000 }: TrialPageProps) {
           submitting={claiming}
           claim={latestClaim}
           durationDays={durationDays}
+          campaignName={latestClaim ? campaignName(latestClaim.campaignId) : ''}
           pollTimedOut={pollTimedOut}
           onClose={() => setModalOpen(false)}
           onRefreshClaim={refreshSingleClaim}

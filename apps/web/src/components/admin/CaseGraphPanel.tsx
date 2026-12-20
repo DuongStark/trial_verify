@@ -32,6 +32,23 @@ function isFocalNode(node: GraphNode, focalUserId: string): boolean {
   return node.id === focalUserId || node.id.endsWith(focalUserId);
 }
 
+// S2 trả nhãn USER là cả userId (36 ký tự) nên chữ dài đè lên nhau.
+// Rút còn 8 ký tự đầu; nút đang xét ghi thêm "Đang xét" cho dễ nhận ra.
+function shortLabel(node: GraphNode, focal: boolean): string {
+  const raw = (node.label || node.id).replace(/^(user|device|ip):/, '');
+  const short = raw.length > 8 ? raw.slice(0, 8) : raw;
+  return focal ? `Đang xét · ${short}` : short;
+}
+
+const NODE_TYPE_LABELS: Record<GraphNode['type'], string> = {
+  USER: 'Tài khoản',
+  DEVICE: 'Thiết bị',
+  IP: 'Địa chỉ mạng',
+};
+
+// Sau khi căn khung, không cho phóng to quá mức này để chữ không phình to.
+const MAX_FIT_ZOOM = 1.2;
+
 export function CaseGraphPanel({
   focalUserId,
   graph,
@@ -42,7 +59,7 @@ export function CaseGraphPanel({
   const containerRef = useRef<HTMLDivElement | null>(null);
   const cyRef = useRef<Core | null>(null);
 
-  const [layoutMode, setLayoutMode] = useState<'cose' | 'concentric'>('cose');
+  const [layoutMode, setLayoutMode] = useState<'cose' | 'concentric'>('concentric');
   const [selectedNode, setSelectedNode] = useState<SelectedNodeInfo | null>(null);
 
   useEffect(() => {
@@ -57,20 +74,23 @@ export function CaseGraphPanel({
     let cy: Core | null = null;
     try {
       const elements = [
-        ...graph.nodes.map((node) => ({
-          data: {
-            id: node.id,
-            label: node.label || node.id.slice(0, 8),
-            nodeType: node.type,
-            isFocal: isFocalNode(node, focalUserId) ? 'yes' : 'no',
-          },
-        })),
+        ...graph.nodes.map((node) => {
+          const focal = isFocalNode(node, focalUserId);
+          return {
+            data: {
+              id: node.id,
+              label: shortLabel(node, focal),
+              nodeType: node.type,
+              isFocal: focal ? 'yes' : 'no',
+            },
+          };
+        }),
         ...graph.edges.map((edge, idx) => ({
           data: {
             id: `e-${idx}-${edge.source}-${edge.target}`,
             source: edge.source,
             target: edge.target,
-            label: edge.type,
+            edgeType: edge.type,
           },
         })),
       ];
@@ -86,6 +106,7 @@ export function CaseGraphPanel({
             style: {
               label: 'data(label)',
               'font-size': '11px',
+              'min-zoomed-font-size': 6,
               'font-family': 'Inter, sans-serif',
               'font-weight': 600,
               color: '#0A2540',
@@ -115,6 +136,7 @@ export function CaseGraphPanel({
               'background-color': '#4F46E5',
               'border-width': 4,
               'border-color': '#0A2540',
+              'z-index': 10,
             },
           },
           {
@@ -142,35 +164,48 @@ export function CaseGraphPanel({
           {
             selector: 'edge',
             style: {
-              width: 1.75,
-              'line-color': '#CBD5E1',
-              'target-arrow-color': '#CBD5E1',
-              'target-arrow-shape': 'triangle',
+              width: 2,
+              'line-color': '#94A3B8',
               'curve-style': 'bezier',
-              label: 'data(label)',
-              'font-size': '9px',
-              color: '#697386',
-              'text-rotation': 'autorotate',
-              'text-background-color': '#FFFFFF',
-              'text-background-opacity': 0.85,
-              'text-background-padding': '2px',
+            },
+          },
+          {
+            // Cạnh tới IP vẽ nét đứt để phân biệt với cạnh tới thiết bị (nét liền).
+            selector: 'edge[edgeType = "USED_IP"]',
+            style: {
+              'line-style': 'dashed',
+              'line-color': '#F59E0B',
             },
           },
         ],
-        layout:
-          layoutMode === 'concentric'
-            ? {
-                name: 'concentric',
-                padding: 32,
-                minNodeSpacing: 50,
-              }
-            : {
-                name: 'cose',
-                animate: false,
-                padding: 36,
-                nodeRepulsion: () => 8000,
-              },
+        layout: { name: 'grid' },
       });
+
+      const focalNode = cy.nodes('[isFocal = "yes"]');
+      const layoutOptions =
+        layoutMode === 'concentric' && focalNode.nonempty()
+          ? {
+              // Xếp theo tầng: tài khoản đang xét ở trên cùng, thiết bị và mạng ở giữa,
+              // các tài khoản khác dùng chung ở dưới.
+              name: 'breadthfirst',
+              roots: focalNode,
+              spacingFactor: 1.1,
+              padding: 48,
+              animate: false,
+            }
+          : {
+              name: 'cose',
+              animate: false,
+              padding: 48,
+              nodeRepulsion: () => 12000,
+              idealEdgeLength: () => 110,
+            };
+      cy.layout(layoutOptions as cytoscape.LayoutOptions).run();
+
+      if (cy.zoom() > MAX_FIT_ZOOM) {
+        cy.zoom(MAX_FIT_ZOOM);
+        cy.center();
+      }
 
       cy.on('tap', 'node', (evt) => {
         const target = evt.target;
@@ -212,14 +247,20 @@ export function CaseGraphPanel({
   };
 
   const handleFit = () => {
-    cyRef.current?.fit(undefined, 32);
+    const cy = cyRef.current;
+    if (!cy) return;
+    cy.fit(undefined, 48);
+    if (cy.zoom() > MAX_FIT_ZOOM) {
+      cy.zoom(MAX_FIT_ZOOM);
+      cy.center();
+    }
   };
 
   return (
     <Card className="overflow-hidden">
       <CardHeader
-        title="Đồ thị liên kết User – Device – IP"
-        subtitle="Bấm vào từng nút để xem chi tiết thực thể và mức độ liên kết từ Neo4j"
+        title="Đồ thị liên kết tài khoản – thiết bị – mạng"
+        subtitle="Bấm vào từng nút để xem mã đầy đủ và số liên kết trực tiếp"
         action={
           <div className="flex flex-wrap items-center gap-1.5">
             <button
@@ -227,12 +268,13 @@ export function CaseGraphPanel({
               onClick={() => setLayoutMode((m) => (m === 'cose' ? 'concentric' : 'cose'))}
               className="rounded-lg border border-[#E3E8EE] bg-white px-2.5 py-1 text-xs font-medium text-[#425466] hover:bg-[#F7FAFC] hover:text-[#0A2540] cursor-pointer"
             >
-              Bố cục: {layoutMode === 'cose' ? 'Lực đẩy' : 'Đồng tâm'}
+              Bố cục: {layoutMode === 'cose' ? 'Tự do' : 'Theo tầng'}
             </button>
             <button
               type="button"
               onClick={handleZoomIn}
               title="Phóng to"
+              aria-label="Phóng to"
               className="rounded-lg border border-[#E3E8EE] bg-white p-1.5 text-[#425466] hover:bg-[#F7FAFC] hover:text-[#0A2540] cursor-pointer"
             >
               <ZoomIn className="h-3.5 w-3.5" strokeWidth={1.75} />
@@ -241,6 +283,7 @@ export function CaseGraphPanel({
               type="button"
               onClick={handleZoomOut}
               title="Thu nhỏ"
+              aria-label="Thu nhỏ"
               className="rounded-lg border border-[#E3E8EE] bg-white p-1.5 text-[#425466] hover:bg-[#F7FAFC] hover:text-[#0A2540] cursor-pointer"
             >
               <ZoomOut className="h-3.5 w-3.5" strokeWidth={1.75} />
@@ -249,6 +292,7 @@ export function CaseGraphPanel({
               type="button"
               onClick={handleFit}
               title="Căn vừa khung"
+              aria-label="Căn vừa khung"
               className="rounded-lg border border-[#E3E8EE] bg-white p-1.5 text-[#425466] hover:bg-[#F7FAFC] hover:text-[#0A2540] cursor-pointer"
             >
               <Maximize2 className="h-3.5 w-3.5" strokeWidth={1.75} />
@@ -257,6 +301,7 @@ export function CaseGraphPanel({
               type="button"
               onClick={onRetry}
               title="Tải lại đồ thị"
+              aria-label="Tải lại đồ thị"
               className="rounded-lg border border-[#E3E8EE] bg-white p-1.5 text-[#425466] hover:bg-[#F7FAFC] hover:text-[#0A2540] cursor-pointer"
             >
               <RefreshCw
@@ -273,15 +318,23 @@ export function CaseGraphPanel({
         <div className="flex flex-wrap items-center gap-4">
           <span className="inline-flex items-center gap-1.5">
             <span className="h-2.5 w-2.5 rounded-full bg-[#635BFF]" />
-            Tài khoản (USER)
+            Tài khoản
+          </span>
+          <span className="inline-flex items-center gap-1.5">
+            <span className="h-3 w-3 rounded-full bg-[#4F46E5] ring-2 ring-[#0A2540]" />
+            Tài khoản đang xét
           </span>
           <span className="inline-flex items-center gap-1.5">
             <span className="h-2.5 w-2.5 rounded-xs bg-[#0284C7]" />
-            Thiết bị (DEVICE)
+            Thiết bị
           </span>
           <span className="inline-flex items-center gap-1.5">
             <span className="h-2.5 w-2.5 rotate-45 bg-[#D97706]" />
-            Địa chỉ mạng (IP)
+            Địa chỉ mạng
+          </span>
+          <span className="inline-flex items-center gap-1.5">
+            <span className="w-4 border-t-2 border-dashed border-[#F59E0B]" />
+            Dùng chung mạng
           </span>
         </div>
         {graph && !error && (
@@ -295,7 +348,7 @@ export function CaseGraphPanel({
       {loading ? (
         <div className="h-80 flex items-center justify-center gap-2.5 text-sm text-[#425466]">
           <Loader2 className="h-5 w-5 animate-spin text-[#635BFF]" strokeWidth={1.75} />
-          Đang tải đồ thị liên kết từ S2...
+          Đang tải đồ thị liên kết...
         </div>
       ) : error ? (
         <div className="h-80 flex flex-col items-center justify-center p-6 text-center bg-[#F7FAFC]">
@@ -320,7 +373,7 @@ export function CaseGraphPanel({
         <div className="h-72 flex flex-col items-center justify-center p-6 text-center text-[#697386]">
           <Network className="h-8 w-8 text-[#CBD5E1]" strokeWidth={1.5} />
           <p className="mt-2 text-sm font-medium text-[#425466]">Chưa có dữ liệu đồ thị</p>
-          <p className="mt-1 text-xs">Người dùng này chưa có nút liên kết nào trong Neo4j.</p>
+          <p className="mt-1 text-xs">Tài khoản này chưa dùng chung thiết bị hay mạng với ai.</p>
         </div>
       ) : (
         <div
@@ -343,9 +396,11 @@ export function CaseGraphPanel({
                     : 'warning'
               }
             >
-              {selectedNode.type}
+              {NODE_TYPE_LABELS[selectedNode.type]}
             </Badge>
-            <span className="font-semibold text-[#0A2540]">{selectedNode.label}</span>
+            <span className="font-semibold text-[#0A2540]">
+              {shortLabel(selectedNode, isFocalNode(selectedNode, focalUserId))}
+            </span>
             <span className="font-mono text-[#697386] truncate max-w-xs">{selectedNode.id}</span>
             <CopyButton value={selectedNode.id} />
           </div>
